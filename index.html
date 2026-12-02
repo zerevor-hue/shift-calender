@@ -340,22 +340,13 @@ body.light .cal-stab.on{background:#fff;color:var(--tx);box-shadow:0 2px 6px rgb
 .event-title{font-size:.85rem;font-weight:700;flex:0 0 auto;width:fit-content;max-width:100%}
 .event-del{position:absolute;top:7px;right:8px;width:22px;height:22px;border-radius:50%;background:rgba(239,68,68,.15);color:var(--red);font-size:.75rem;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;font-family:inherit}
 
-.workers-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
-.workers-grid>div{min-width:0}
-.wlist{display:flex;flex-direction:column;gap:4px}
-.wlist.wlist-2col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;gap:4px}
+.workers-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
 .wcolhdr{display:flex;align-items:center;gap:5px;margin-bottom:7px}
 .wcnt{font-size:.6rem;padding:2px 6px;border-radius:10px;font-weight:700}
-.wrow{display:flex;align-items:center;gap:5px;padding:6px 8px;background:var(--bg3);border-radius:var(--rs);min-width:0}
+.wrow{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--bg3);border-radius:var(--rs);margin-bottom:4px}
 .wdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
 .wname{font-size:.78rem;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wdiv{font-size:.53rem;color:var(--tx3);flex-shrink:0;white-space:nowrap}
-.wsub{font-size:.53rem;font-weight:700;flex-shrink:0;white-space:nowrap}
-.wlist.wlist-2col .wrow{gap:3px;padding:5px 4px;border-radius:9px}
-.wlist.wlist-2col .wdot{width:5px;height:5px}
-.wlist.wlist-2col .wname{font-size:.67rem;letter-spacing:-.04em}
-.wlist.wlist-2col .wdiv{font-size:.48rem;letter-spacing:-.04em}
-.wlist.wlist-2col .wsub{font-size:.46rem;letter-spacing:-.04em}
+.wsub{font-size:.53rem;font-weight:700;flex-shrink:0}
 .tcal-hdr-row{display:flex;align-items:center;gap:5px;margin-bottom:10px;flex-wrap:wrap}
 .tcal-day-pills{display:inline-flex;align-items:center;gap:1.5px;background:var(--bg3);border:1px solid var(--bd);padding:2px;border-radius:999px;flex-shrink:0}
 .tcal-dpill{background:transparent;border:none;color:var(--tx3);font-family:inherit;font-size:.62rem;font-weight:800;padding:3px 6.5px;border-radius:999px;cursor:pointer;line-height:1.1;white-space:nowrap}
@@ -4772,20 +4763,12 @@ function renderTodayWorkers(divs){
     const col=document.createElement('div');
     col.innerHTML=`<div class="wcolhdr"><span style="font-size:.75rem;font-weight:800;color:${clr}">${label}</span><span class="wcnt" style="background:${bg};color:${clr}">${list.length}명</span></div>`;
     if(list.length){
-      const isTwoCol=list.length>=4;
-      const listEl=document.createElement('div');
-      listEl.className=isTwoCol?'wlist wlist-2col':'wlist';
-      if(isTwoCol){
-        listEl.style.gridTemplateRows=`repeat(${Math.ceil(list.length/2)},auto)`;
-      }
       list.forEach(w=>{
         const r=document.createElement('div');r.className='wrow';
         const isSub=w.sh==='ds'||w.sh==='ns';
-        const star=w.isMe?(isTwoCol?'★':' ★'):'';
-        r.innerHTML=`<div class="wdot" style="background:${w.color}"></div><span class="wname">${escHtml(w.name)}${star}</span>${w.divName?`<span class="wdiv">${escHtml(w.divName)}</span>`:''}${isSub?`<span class="wsub" style="color:${subClr}">대근</span>`:''}`;
-        listEl.appendChild(r);
+        r.innerHTML=`<div class="wdot" style="background:${w.color}"></div><span class="wname">${escHtml(w.name)}${w.isMe?' ★':''}</span>${w.divName?`<span style="font-size:.53rem;color:var(--tx3);flex-shrink:0">${escHtml(w.divName)}</span>`:''}${isSub?`<span class="wsub" style="color:${subClr}">대근</span>`:''}`;
+        col.appendChild(r);
       });
-      col.appendChild(listEl);
     } else {col.innerHTML+='<div style="font-size:.72rem;color:var(--tx3);padding:5px 0">없음</div>';}
     return col;
   }
