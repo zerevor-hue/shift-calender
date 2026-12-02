@@ -60,13 +60,18 @@
       }
     },
     async getRange(p,sKey,eKey){
-      const restUrl=`${DB_URL}/${p}.json?orderBy=%22$key%22&startAt=%22${encodeURIComponent(sKey)}%22&endAt=%22${encodeURIComponent(eKey)}%22`;
-      const restP=fetch(restUrl).then(r=>r.ok?r.json():Promise.reject());
       if(_sdkDb){
-        const sdkP=_sdkDb.ref(p).orderByKey().startAt(sKey).endAt(eKey).get().then(s=>s.exists()?s.val():null);
-        try{return await Promise.any([restP,sdkP]);}catch{}
+        try{
+          const s=await _sdkDb.ref(p).orderByKey().startAt(sKey).endAt(eKey).get();
+          return s.exists()?s.val():null;
+        }catch{}
       }
-      try{return await restP;}catch{return this.get(p);}
+      const restUrl=`${DB_URL}/${p}.json?orderBy=%22$key%22&startAt=%22${encodeURIComponent(sKey)}%22&endAt=%22${encodeURIComponent(eKey)}%22`;
+      try{
+        const r=await fetch(restUrl);
+        if(r.ok)return await r.json();
+      }catch{}
+      return this.get(p);
     },
     async set(p,v){
       if(_sdkDb){try{await _sdkDb.ref(p).set(v);return;}catch{}}
@@ -417,6 +422,18 @@ body.light .cal-stab.on{background:#fff;color:var(--tx);box-shadow:0 2px 6px rgb
 .no-banner{background:var(--bg2);border:1.5px dashed var(--bd2);border-radius:var(--r);padding:26px 14px;text-align:center;margin-bottom:12px}
 .toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:22px;font-size:.8rem;font-weight:700;opacity:0;pointer-events:none;transition:all .18s;white-space:nowrap;z-index:300}
 .toast.sh{opacity:1;transform:translateX(-50%) translateY(0)}
+.vac-toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(20px);width:calc(100% - 24px);max-width:456px;background:var(--bg2);color:var(--tx);border:1.5px solid var(--vac);box-shadow:0 12px 32px rgba(0,0,0,.28);border-radius:18px;padding:12px 13px;z-index:310;display:flex;flex-direction:column;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .22s cubic-bezier(.22,1,.36,1)}
+.vac-toast.sh{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.vac-toast-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vac-toast-msg{font-size:.82rem;font-weight:800;color:var(--tx);min-width:0}
+.vac-toast-close{background:transparent;color:var(--tx3);border:none;font-size:.92rem;font-weight:800;padding:2px 6px;cursor:pointer;line-height:1}
+.vac-toast-types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.vac-type-btn{background:var(--bg3);color:var(--tx2);border:1px solid var(--bd);border-radius:9px;padding:6px 4px;font-size:.72rem;font-weight:700;cursor:pointer}
+.vac-type-btn.on{background:var(--vac-bg);color:var(--vac);border-color:var(--vac);font-weight:800}
+.vac-toast-row{display:flex;align-items:center;gap:7px}
+.vac-toast-row input{flex:1;padding:8px 10px;font-size:.8rem;font-weight:700;border-radius:10px}
+.vac-toast-go{background:#059669;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:.78rem;font-weight:800;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.vac-toast-go:active{filter:brightness(.92)}
 .sp{width:17px;height:17px;border:2px solid var(--bd2);border-top-color:var(--a);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle}
 @keyframes spin{to{transform:rotate(360deg)}}
 ::-webkit-scrollbar{display:none}
@@ -1533,6 +1550,30 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
       </div>
     </div>
   </div>
+  <div class="card" id="vac-acct-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="stitle" style="margin-bottom:0">연차 자동신청 계정</div>
+      <span id="vac-acct-badge" style="font-size:.66rem;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--bg3);color:var(--tx3)">미등록</span>
+    </div>
+    <div id="vac-acct-desc" style="font-size:.66rem;color:var(--tx3);line-height:1.45;margin-bottom:10px">
+      ※ 아이디와 비밀번호는 서버에 전송되지 않고 이 핸드폰에만 암호화 저장됩니다.
+    </div>
+    <div class="form-g" style="margin-bottom:8px">
+      <label for="vac-id-inp" class="lbl">아이디</label>
+      <input type="text" id="vac-id-inp" aria-label="아이디" title="아이디" placeholder="아이디 입력" autocomplete="off" style="padding:9px 11px;font-size:.84rem;font-weight:700" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('vac-pw-inp')?.focus();}">
+    </div>
+    <div class="form-g" style="margin-bottom:10px">
+      <label for="vac-pw-inp" class="lbl">비밀번호</label>
+      <div style="display:flex;gap:6px">
+        <input type="password" id="vac-pw-inp" aria-label="비밀번호" title="비밀번호" placeholder="비밀번호 입력" autocomplete="new-password" style="flex:1;padding:9px 11px;font-size:.84rem;font-weight:700" onkeydown="if(event.key==='Enter'){event.preventDefault();saveVacAccountSettings();}">
+        <button type="button" class="btn sec sm" id="vac-pw-vis-btn" onclick="toggleVacPwVis()" style="flex-shrink:0;border-radius:var(--rs)">보기</button>
+      </div>
+    </div>
+    <div class="fl" style="gap:6px">
+      <button type="button" class="btn pri fg" onclick="saveVacAccountSettings()">핸드폰에 저장</button>
+      <button type="button" class="btn dan" id="vac-del-btn" onclick="clearVacAccountSettings()" style="display:none;flex-shrink:0">삭제</button>
+    </div>
+  </div>
   <div id="admin-card" class="card" style="display:none">
     <div style="display:flex;align-items:center;justify-content:space-between">
       <div class="stitle" style="margin-bottom:0">가입 계정 및 DB 데이터 관리</div>
@@ -2124,7 +2165,6 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
             <div class="sal-item-name">지방소득세 <span class="sal-badge sal-badge-auto">소득세 10%</span></div>
           </div>
           <div class="sal-val-locked"><span class="sal-lock-icon">🔒</span><span id="sal-out-ltax">0원</span></div>
-          <input type="hidden" id="sal-ded-ltax" value="0" />
         </div>
 
         <div class="sal-item-row" id="sal-row-gift-ded" style="display:none">
@@ -2269,9 +2309,6 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
           </div>
           <div class="sal-ordinary-preview-val" id="sal-preview-ordinary-hourly">0원</div>
         </div>
-        <input type="hidden" id="sal-hourly" value="" />
-        <input type="hidden" id="sal-tech-pay" value="" />
-        <input type="hidden" id="sal-extra-pay" value="" />
         <input type="hidden" id="sal-meal-pay" value="200000" />
         <input type="hidden" id="sal-tech-only-pay" value="0" />
         <input type="hidden" id="sal-welfare-pay" value="370000" />
@@ -2545,6 +2582,18 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
   </div>
 </div>
 
+<!-- 새 앱 1회 안내 팝업 -->
+<div class="sov" id="app-update-sov" style="align-items:center;padding:20px;z-index:340">
+  <div class="sheet" style="border-radius:20px;max-width:320px;padding:20px 18px 16px;border:1px solid var(--bd2)">
+    <div style="font-size:.88rem;font-weight:700;line-height:1.55;text-align:center;margin-bottom:10px;color:var(--tx)">새 안드로이드 어플을 사용하면 위젯과 자동 연차 신청 기능을 사용할수있습니다.</div>
+    <a id="app-update-link" href="https://zerevor-hue.github.io/shift-calender/download.html" target="_blank" rel="noopener" onclick="dismissAppUpdateNotice()" style="display:block;font-size:.75rem;font-weight:700;color:var(--a);background:var(--bg3);border:1px solid var(--bd);border-radius:10px;padding:9px 10px;text-align:center;word-break:break-all;text-decoration:underline;margin-bottom:14px">https://zerevor-hue.github.io/shift-calender/download.html</a>
+    <div class="fl">
+      <button type="button" class="btn sec fg" onclick="copyAppUpdateLink()">주소 복사</button>
+      <button type="button" class="btn pri fg" onclick="dismissAppUpdateNotice()">확인</button>
+    </div>
+  </div>
+</div>
+
 <!-- 확인 모달 시트 -->
 <div class="sov" id="confirm-sov" style="align-items:center;padding:20px">
   <div class="sheet" style="border-radius:20px;max-width:320px;padding:20px 18px 16px;border:1px solid var(--bd2)">
@@ -2556,6 +2605,22 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
   </div>
 </div>
 <div id="toast" class="toast"></div>
+<div id="vac-apply-toast" class="vac-toast" role="dialog" aria-live="polite">
+  <div class="vac-toast-top">
+    <div class="vac-toast-msg" id="vac-apply-msg">연차 신청을 진행할까요?</div>
+    <button type="button" class="vac-toast-close" aria-label="닫기" onclick="hideVacApplyToast()">✕</button>
+  </div>
+  <div class="vac-toast-types" id="vac-apply-types">
+    <button type="button" class="vac-type-btn on" data-type="연차" onclick="pickVacApplyType('연차')">연차</button>
+    <button type="button" class="vac-type-btn" data-type="오전반차" onclick="pickVacApplyType('오전반차')">오전반차</button>
+    <button type="button" class="vac-type-btn" data-type="오후반차" onclick="pickVacApplyType('오후반차')">오후반차</button>
+  </div>
+  <div class="vac-toast-row">
+    <label for="vac-apply-reason" class="sr-only">연차 사유</label>
+    <input type="text" id="vac-apply-reason" aria-label="연차 사유" title="연차 사유" value="개인사유" placeholder="사유 입력 (기본: 개인사유)" maxlength="40" autocomplete="off">
+    <button type="button" class="vac-toast-go" onclick="submitVacApplyFromToast()">신청하기</button>
+  </div>
+</div>
 
 <script>
 const ADMIN_NAME='정호철';
@@ -2811,23 +2876,36 @@ function _cleanLegacyWrongHolidays(obj){
   });
 }
 
+let _localHolidaysInited=false;
 function initLocalHolidays(){
+  if(_localHolidaysInited&&Object.keys(holidays).length>0)return;
+  _localHolidaysInited=true;
   const curYr=new Date().getFullYear();
   const targetYears=[curYr-1,curYr,curYr+1,curYr+2];
-  targetYears.forEach(y=>{
-    ensureYearHolidays(y);
-  });
   const cached=ls.g('holidays_cache');
+  const cachedYears=new Set();
+  let cacheDirty=false;
   if(cached&&typeof cached==='object'){
-    _cleanLegacyWrongHolidays(cached);
+    if(!ls.g('holidays_clean_v1')){
+      _cleanLegacyWrongHolidays(cached);
+      ls.s('holidays_clean_v1',1);
+      cacheDirty=true;
+    }
     Object.assign(holidays,cached);
+    Object.keys(cached).forEach(k=>{if(k.length>=4)cachedYears.add(parseInt(k.slice(0,4),10));});
   }
   const delMap=_getDeletedHolidaysMap();
   targetYears.forEach(y=>{
-    applyFixedCompanyHolidays(holidays,y);
+    if(cachedYears.has(y)){
+      _generatedHolidayYears.add(y);
+      applyFixedCompanyHolidays(holidays,y);
+    }else{
+      ensureYearHolidays(y);
+      cacheDirty=true;
+    }
   });
-  Object.keys(delMap).forEach(k=>{delete holidays[k];});
-  ls.s('holidays_cache',holidays);
+  Object.keys(delMap).forEach(k=>{if(k in holidays){delete holidays[k];cacheDirty=true;}});
+  if(cacheDirty||!cached)ls.s('holidays_cache',holidays);
 }
 
 async function loadHolidays(forceDb){
@@ -3021,6 +3099,9 @@ const cs=(id,fromHistory)=>{
   if(!el)return;
   if(id==='day-sov'&&typeof _restoreDaySheetSnapshotIfNeeded==='function'){
     _restoreDaySheetSnapshotIfNeeded();
+  }
+  if(id==='sal-sov'&&typeof _flushPendingSalPersist==='function'){
+    _flushPendingSalPersist();
   }
   if(id==='team-mgr-sov'&&teamsUnsub){teamsUnsub();teamsUnsub=null;}
   if(id==='confirm-sov'&&_confirmResolve){const r=_confirmResolve;_confirmResolve=null;r(false);}
@@ -3900,8 +3981,11 @@ function openDaySheet(date){
 }
 async function saveDaySheet(){
   if(!editDate)return;
-  const k=dkey(editDate),sh=document.querySelector('input[name="sh"]:checked')?.value, memo=document.getElementById('day-memo').value.trim();
-  const bSh=getBaseShift(editDate);
+  const targetDate=editDate;
+  const k=dkey(targetDate),sh=document.querySelector('input[name="sh"]:checked')?.value, memo=document.getElementById('day-memo').value.trim();
+  const prevSh=getShift(targetDate);
+  const prevShiftSnap=_captureShiftSnapshot(k);
+  const bSh=getBaseShift(targetDate);
   if(sh===bSh&&!memo){delete S.ov[k];}
   else{
     if(!S.ov[k])S.ov[k]={};
@@ -3922,7 +4006,11 @@ async function saveDaySheet(){
     }
     if(!S.ov[k].shift&&!S.ov[k].memo)delete S.ov[k];
   }
-  _daySheetOrigOv=undefined;editDate=null;_salStatsMemoKey='';cs('day-sov');refreshCal();if(document.getElementById('page-dg')?.classList.contains('on'))renderDgCal();updateVacSum();showToast('저장되었습니다');await saveProfile();
+  const changedToVac=(sh==='vc'&&prevSh!=='vc');
+  const defLeaveType=isDayWorkFri(targetDate)?'오전반차':'연차';
+  _daySheetOrigOv=undefined;editDate=null;_salStatsMemoKey='';cs('day-sov');refreshCal();if(document.getElementById('page-dg')?.classList.contains('on'))renderDgCal();updateVacSum();
+  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}else{showToast('저장되었습니다');}
+  await saveProfile();
 }
 
 let calSubTab='mm';
@@ -4397,7 +4485,7 @@ async function openDivInfo(topId,divId,divName,topName,topColor){
   document.getElementById('di-admin-btns').style.display=isAdmin()?'':'none';
   os('div-info-sov');
 }
-['div-info-sov','new-top-sov','new-div-sov','day-sov','new-event-sov','memo-sov','team-mgr-sov','dg-sov','dgd-sov','holiday-sov','sal-sov','sal-extra-sov','meal-upload-sov','confirm-sov'].forEach(id=>{
+['div-info-sov','new-top-sov','new-div-sov','day-sov','new-event-sov','memo-sov','team-mgr-sov','dg-sov','dgd-sov','holiday-sov','sal-sov','sal-extra-sov','meal-upload-sov','app-update-sov','confirm-sov'].forEach(id=>{
   document.getElementById(id).addEventListener('click',function(e){if(e.target===this)cs(id);});
 });
 
@@ -4977,7 +5065,7 @@ function toggleSalViewMode(){
   switchSalView(_salViewMode==='settings'?'main':'settings');
 }
 function saveSalSettingsAndReturn(){
-  calcSalary(true);
+  calcSalary(true,true);
   switchSalView('main');
   showToast('급여 기준 설정이 저장되었습니다');
 }
@@ -4988,6 +5076,7 @@ function selectSalWorkModeSegment(mode){
 }
 let _salMainDedOpen=false;
 let _salHistWrapOpen=false;
+let _salLastRenderCtx=null;
 function toggleSalMainDedWrap(forceOpen){
   _salMainDedOpen=(typeof forceOpen==='boolean')?forceOpen:!_salMainDedOpen;
   const el=document.getElementById('sal-main-ded-wrap');
@@ -5001,6 +5090,9 @@ function toggleSalHistWrap(forceOpen){
   const lbl=document.getElementById('sal-hist-toggle-lbl');
   if(el)el.style.display=_salHistWrapOpen?'':'none';
   if(lbl)lbl.textContent=_salHistWrapOpen?'접기 ▲':'펼치기 ▼';
+  if(_salHistWrapOpen&&_salLastRenderCtx){
+    renderSalHistoryList(_salLastRenderCtx.cfg,_salLastRenderCtx.moData);
+  }
 }
 function toggleSalBreakdownWrap(forceOpen){
   _salBreakdownOpen=(typeof forceOpen==='boolean')?forceOpen:!_salBreakdownOpen;
@@ -5008,6 +5100,9 @@ function toggleSalBreakdownWrap(forceOpen){
   const lbl=document.getElementById('sal-bd-toggle-lbl');
   if(el)el.style.display=_salBreakdownOpen?'':'none';
   if(lbl)lbl.textContent=_salBreakdownOpen?'접기 ▲':'펼치기 ▼';
+  if(_salBreakdownOpen&&_salLastRenderCtx){
+    renderSalBreakdown(_salLastRenderCtx.cfg,_salLastRenderCtx.moData,_salLastRenderCtx.res);
+  }
 }
 function toggleSalDedWrap(){
   _salDedWrapOpen=!_salDedWrapOpen;
@@ -5021,14 +5116,9 @@ function _renderSalYmLabel(){
   if(el)el.innerHTML=`${salYr}년 <b style="font-size:1.02rem;font-weight:900">${salMo+1}월</b> 명세서`;
 }
 function _updateSalModeRuleText(mode){
-  const p=SAL_MODE_PRESETS[mode]||SAL_MODE_PRESETS.shift157;
   const isDay=(mode==='day209');
   document.getElementById('sal-seg-shift')?.classList.toggle('active',!isDay);
   document.getElementById('sal-seg-day')?.classList.toggle('active',isDay);
-  const uLbl=document.getElementById('sal-lbl-union');
-  if(uLbl)uLbl.textContent=`노조조합비 (${p.unionRateTxt||'1.42%'})`;
-  const uInp=document.getElementById('sal-ded-union');
-  if(uInp)uInp.placeholder=`자동(통상×${p.unionRateTxt||'1.42%'})`;
 }
 
 let _salCurTechItems=[];
@@ -5063,16 +5153,12 @@ function _syncSalGroupedDisplayInputs(){
   const act=document.activeElement;
   const meal=_readMoneyEl('sal-meal-pay',false);
   const tech=_readMoneyEl('sal-tech-only-pay',false);
-  const techSum=meal+tech;
-  _setMoneyEl('sal-tech-pay',techSum>0?techSum:'');
   if(act?.id!=='sal-set-meal')_setMoneyEl('sal-set-meal',meal>0?meal:'');
   if(act?.id!=='sal-set-tech')_setMoneyEl('sal-set-tech',tech>0?tech:'');
 
   const wel=_readMoneyEl('sal-welfare-pay',false);
   const gift=_readMoneyEl('sal-gift-pay',false);
   const ext=_readMoneyEl('sal-extra-only-pay',false);
-  const extSum=wel+gift+ext;
-  _setMoneyEl('sal-extra-pay',extSum>0?extSum:'');
   if(act?.id!=='sal-set-welfare')_setMoneyEl('sal-set-welfare',wel>0?wel:'');
   if(act?.id!=='sal-in-gift')_setMoneyEl('sal-in-gift',gift>0?gift:'');
   if(act?.id!=='sal-in-incentive')_setMoneyEl('sal-in-incentive',ext>0?ext:'');
@@ -5089,23 +5175,12 @@ function onSalSettingsFixedInput(el,which){
   }else if(which==='welfare'){
     document.getElementById('sal-welfare-pay').value=val;
   }
-  const meal=_readMoneyEl('sal-meal-pay',false);
-  const tech=_readMoneyEl('sal-tech-only-pay',false);
-  _setMoneyEl('sal-tech-pay',(meal+tech)>0?(meal+tech):'');
-  const wel=_readMoneyEl('sal-welfare-pay',false);
-  const gift=_readMoneyEl('sal-gift-pay',false);
-  const ext=_readMoneyEl('sal-extra-only-pay',false);
-  _setMoneyEl('sal-extra-pay',(wel+gift+ext)>0?(wel+gift+ext):'');
   onSalBaseChange();
 }
 
 function onSalMainGiftInput(el){
   _formatMoneyInputEl(el);
-  const val=_readMoneyEl(el.id,false);
-  document.getElementById('sal-gift-pay').value=val;
-  const wel=_readMoneyEl('sal-welfare-pay',false);
-  const ext=_readMoneyEl('sal-extra-only-pay',false);
-  _setMoneyEl('sal-extra-pay',(wel+val+ext)>0?(wel+val+ext):'');
+  document.getElementById('sal-gift-pay').value=_readMoneyEl(el.id,false);
   calcSalary(true);
 }
 
@@ -5114,9 +5189,6 @@ function onSalMainIncentiveInput(el){
   const val=_readMoneyEl(el.id,false);
   document.getElementById('sal-extra-only-pay').value=val;
   _salCurExtraItems=val>0?[val]:[];
-  const wel=_readMoneyEl('sal-welfare-pay',false);
-  const gift=_readMoneyEl('sal-gift-pay',false);
-  _setMoneyEl('sal-extra-pay',(wel+gift+val)>0?(wel+gift+val):'');
   calcSalary(true);
 }
 
@@ -5299,15 +5371,9 @@ function openSalaryCalc(){
   document.getElementById('sal-tech-only-pay').value=_num(cfg.techPay,0);
   document.getElementById('sal-meal-pay').value=(cfg.mealPay!==undefined&&cfg.mealPay!==null)?_num(cfg.mealPay,200000):200000;
   document.getElementById('sal-welfare-pay').value=(cfg.welfarePay!==undefined&&cfg.welfarePay!==null)?_num(cfg.welfarePay,370000):370000;
-  const initBase=_num(cfg.basePay,0);
-  _setMoneyEl('sal-hourly',initBase>0?Math.round(calcHourlyFromBasePay(initBase,mode,cfg.techPay,cfg.mealPay)):'');
-
   _setMoneyEl('sal-ded-pen',cfg.dedPen!==''&&cfg.dedPen!==null?cfg.dedPen:'');
   _setMoneyEl('sal-ded-hlth',cfg.dedHlth!==''&&cfg.dedHlth!==null?cfg.dedHlth:'');
-  _setMoneyEl('sal-ded-care',cfg.dedCare!==''&&cfg.dedCare!==null?cfg.dedCare:'');
-  _setMoneyEl('sal-ded-emp',cfg.dedEmp!==''&&cfg.dedEmp!==null?cfg.dedEmp:'');
   _setMoneyEl('sal-ded-meal',cfg.dedMeal!==''&&cfg.dedMeal!==null?cfg.dedMeal:'');
-  _setMoneyEl('sal-ded-union',cfg.dedUnion!==''&&cfg.dedUnion!==null?cfg.dedUnion:'');
   {const f=document.getElementById('sal-fam');if(f)f.value=cfg.dependents>1?cfg.dependents:'';
    const k=document.getElementById('sal-kids');if(k)k.value=cfg.children>0?cfg.children:'';
    _setMoneyEl('sal-ded-taxfix',cfg.dedTax!==''&&cfg.dedTax!==null&&cfg.dedTax!==undefined?cfg.dedTax:'');}
@@ -5327,6 +5393,7 @@ function openSalaryCalc(){
 }
 
 function changeSalMonth(d){
+  _flushPendingSalPersist();
   salMo+=d;
   if(salMo>11){salMo=0;salYr++;}
   if(salMo<0){salMo=11;salYr--;}
@@ -5335,6 +5402,7 @@ function changeSalMonth(d){
 }
 
 function selectSalMonth(moIdx){
+  _flushPendingSalPersist();
   salMo=moIdx;
   _salManualCountsDirty=false;
   loadSalMonthData();
@@ -5354,15 +5422,7 @@ function loadSalMonthData(){
   const hist=getSalHist(salYr);
   const savedMo=hist[String(salMo+1)];
   const activeBase=_num((savedMo?.manualSaved&&savedMo?.basePay>0)?savedMo.basePay:cfg.basePay,0);
-  if(activeBase>0){
-    _setMoneyEl('sal-base-pay',activeBase);
-    const tech=_readMoneyEl('sal-tech-only-pay',false);
-    const meal=_readMoneyEl('sal-meal-pay',false);
-    _setMoneyEl('sal-hourly',Math.round(calcHourlyFromBasePay(activeBase,mode,tech,meal)));
-  }else{
-    _setMoneyEl('sal-base-pay','');
-    _setMoneyEl('sal-hourly','');
-  }
+  _setMoneyEl('sal-base-pay',activeBase>0?activeBase:'');
   _salStatsMemoKey='';
   const curCalSig=_getCalStateSig();
   const useSavedManual=!!(savedMo?.manualSaved&&savedMo?.manualCounts&&savedMo?.counts&&savedMo?.workMode===mode&&savedMo?.settleMode===settleMode&&savedMo?.calSig===curCalSig);
@@ -5427,16 +5487,6 @@ function onSalModeChange(applyPresetHours){
 
 function onSalBaseChange(el){
   if(el)_formatMoneyInputEl(el);
-  const rawBase=_readMoneyEl('sal-base-pay',true);
-  if(rawBase===''){
-    _setMoneyEl('sal-hourly','');
-  }else{
-    const basePay=_num(rawBase,0);
-    const mode=document.getElementById('sal-work-mode')?.value||'shift157';
-    const tech=_readMoneyEl('sal-tech-only-pay',false);
-    const meal=_readMoneyEl('sal-meal-pay',false);
-    _setMoneyEl('sal-hourly',Math.round(calcHourlyFromBasePay(basePay,mode,tech,meal)));
-  }
   calcSalary(true);
 }
 
@@ -5445,15 +5495,13 @@ function fmtWon(n){
 }
 
 function readSalFormCfg(){
+  const prevCfg=getSalCfg();
   const rawBase=_readMoneyEl('sal-base-pay',true);
   const rawMeal=_readMoneyEl('sal-meal-pay',true);
   const rawWelfare=_readMoneyEl('sal-welfare-pay',true);
   const rawPen=_readMoneyEl('sal-ded-pen',true);
   const rawHlth=_readMoneyEl('sal-ded-hlth',true);
-  const rawCare=_readMoneyEl('sal-ded-care',true);
-  const rawEmp=_readMoneyEl('sal-ded-emp',true);
   const rawDedMeal=_readMoneyEl('sal-ded-meal',true);
-  const rawUnion=_readMoneyEl('sal-ded-union',true);
   return {
     workMode:document.getElementById('sal-work-mode')?.value||'shift157',
     settleMode:'prev_sub_cur_hd',
@@ -5464,10 +5512,10 @@ function readSalFormCfg(){
     welfarePay:rawWelfare===''?0:rawWelfare,
     dedPen:rawPen===''?'':rawPen,
     dedHlth:rawHlth===''?'':rawHlth,
-    dedCare:rawCare===''?'':rawCare,
-    dedEmp:rawEmp===''?'':rawEmp,
+    dedCare:prevCfg.dedCare??'',
+    dedEmp:prevCfg.dedEmp??'',
     dedMeal:rawDedMeal===''?'':rawDedMeal,
-    dedUnion:rawUnion===''?'':rawUnion,
+    dedUnion:prevCfg.dedUnion??'',
     dependents:_readFamKids().fam,
     children:_readFamKids().kids,
     dedTax:(()=>{const v=_readMoneyEl('sal-ded-taxfix',true);return v===''?'':v;})()
@@ -5500,6 +5548,7 @@ function readSalFormMoData(){
 }
 
 function saveCurrentMonthSalary(){
+  _cancelPendingSalPersist();
   const cfg=readSalFormCfg();
   saveSalCfg(cfg);
   const moData=readSalFormMoData();
@@ -5532,6 +5581,7 @@ function saveCurrentMonthSalary(){
 }
 
 function syncAllMonthsSalaryToCache(){
+  _cancelPendingSalPersist();
   const cfg=readSalFormCfg();
   saveSalCfg(cfg);
   const curMoData=readSalFormMoData();
@@ -5650,42 +5700,71 @@ function renderSalHistoryList(cfg,curMoData){
   listEl.innerHTML=rowsHtml.join('');
 }
 
-function calcSalary(shouldSaveCfg){
+let _salPersistTimer=null;
+let _salPersistTask=null;
+function _cancelPendingSalPersist(){
+  clearTimeout(_salPersistTimer);
+  _salPersistTimer=null;
+  _salPersistTask=null;
+}
+function _flushPendingSalPersist(){
+  if(_salPersistTask){
+    const fn=_salPersistTask;
+    _cancelPendingSalPersist();
+    fn();
+  }
+}
+function _persistSalState(cfg,moData,res,yr,mo,manualDirty){
+  saveSalCfg(cfg);
+  if(res.basePay>0||moData.giftPay>0||moData.extraPay>0||moData.dedMeal!==''||moData.customTax!==''||manualDirty){
+    const hist=getSalHist(yr);
+    const calSt=getSalarySettledShiftStats(yr,mo,cfg.workMode,cfg.settleMode);
+    const isManualCnt=(manualDirty||moData.ds!==calSt.ds||moData.ns!==calSt.ns||moData.hd!==calSt.hd||moData.hdn!==calSt.hdn||moData.effOt!==(moData.ds+moData.ns)||moData.effHd!==(moData.hd+moData.hdn)||moData.effNt!==(moData.ns+moData.hdn));
+    hist[String(mo+1)]={
+      basePay:res.basePay,
+      grossTotal:res.grossTotal,
+      netTotal:res.netTotal,
+      totalDeduct:res.totalDeduct,
+      workMode:cfg.workMode,
+      settleMode:cfg.settleMode,
+      calSig:_getCalStateSig(),
+      counts:{ds:moData.ds,ns:moData.ns,hd:moData.hd,hdn:moData.hdn,effOt:moData.effOt,effHd:moData.effHd,effNt:moData.effNt},
+      manualCounts:manualDirty&&isManualCnt,
+      manualSaved:hist[String(mo+1)]?.manualSaved||false,
+      holidayBonus:moData.holidayBonus,
+      giftPay:moData.giftPay,
+      extraPay:moData.extraPay,
+      extraItems:moData.extraItems||[],
+      dedMeal:moData.dedMeal,
+      customTax:moData.customTax,
+      updatedAt:Date.now()
+    };
+    saveSalHist(yr,hist);
+  }
+}
+
+function calcSalary(shouldSaveCfg,flushNow){
   const cfg=readSalFormCfg();
   const moData=readSalFormMoData();
   const res=computeSalaryAmounts(cfg,moData);
+  _salLastRenderCtx={cfg,moData,res};
 
-  _setMoneyEl('sal-ded-ltax',res.localTax||0);
   {const ti=document.getElementById('sal-ded-tax');if(ti)ti.placeholder=res.autoTax>0?res.autoTax.toLocaleString('ko-KR')+' (자동)':'자동';
    const hint=document.getElementById('sal-auto-tax-hint');
    if(hint)hint.textContent=res.basePay>0?`현재 소득세 ${res.taxSrc==='auto'?'자동':'직접입력'} ${fmtWon(res.incomeTax)} · 간이세액표 값 ${fmtWon(res.autoTax)} (부양가족 ${res.famN}명${res.kidsN?`, 자녀 ${res.kidsN}명`:''})`:'';}
 
   if(shouldSaveCfg){
-    saveSalCfg(cfg);
-    if(res.basePay>0||moData.giftPay>0||moData.extraPay>0||moData.dedMeal!==''||moData.customTax!==''||_salManualCountsDirty){
-      const hist=getSalHist(salYr);
-      const calSt=getSalarySettledShiftStats(salYr,salMo,cfg.workMode,cfg.settleMode);
-      const isManualCnt=(_salManualCountsDirty||moData.ds!==calSt.ds||moData.ns!==calSt.ns||moData.hd!==calSt.hd||moData.hdn!==calSt.hdn||moData.effOt!==(moData.ds+moData.ns)||moData.effHd!==(moData.hd+moData.hdn)||moData.effNt!==(moData.ns+moData.hdn));
-      hist[String(salMo+1)]={
-        basePay:res.basePay,
-        grossTotal:res.grossTotal,
-        netTotal:res.netTotal,
-        totalDeduct:res.totalDeduct,
-        workMode:cfg.workMode,
-        settleMode:cfg.settleMode,
-        calSig:_getCalStateSig(),
-        counts:{ds:moData.ds,ns:moData.ns,hd:moData.hd,hdn:moData.hdn,effOt:moData.effOt,effHd:moData.effHd,effNt:moData.effNt},
-        manualCounts:_salManualCountsDirty&&isManualCnt,
-        manualSaved:hist[String(salMo+1)]?.manualSaved||false,
-        holidayBonus:moData.holidayBonus,
-        giftPay:moData.giftPay,
-        extraPay:moData.extraPay,
-        extraItems:moData.extraItems||[],
-        dedMeal:moData.dedMeal,
-        customTax:moData.customTax,
-        updatedAt:Date.now()
-      };
-      saveSalHist(salYr,hist);
+    _cancelPendingSalPersist();
+    if(flushNow){
+      _persistSalState(cfg,moData,res,salYr,salMo,_salManualCountsDirty);
+    }else{
+      const snapYr=salYr,snapMo=salMo,snapDirty=_salManualCountsDirty;
+      _salPersistTask=()=>_persistSalState(cfg,moData,res,snapYr,snapMo,snapDirty);
+      _salPersistTimer=setTimeout(()=>{
+        const fn=_salPersistTask;
+        _cancelPendingSalPersist();
+        if(fn)fn();
+      },220);
     }
   }
 
@@ -5801,8 +5880,30 @@ function calcSalary(shouldSaveCfg){
     techSubDescEl.textContent=namedParts.length>0?namedParts.join(' + '):'통상임금에 포함되는 고정 수당 합계';
   }
 
+  const titleEl=document.getElementById('sal-hist-title');
+  if(titleEl){
+    const nowDt=new Date();
+    const maxMo=(salYr===nowDt.getFullYear())?(nowDt.getMonth()+1):(salYr<nowDt.getFullYear()?12:(salMo+1));
+    titleEl.textContent=`${salYr}년 1월 ~ ${maxMo}월 급여 내역`;
+  }
+  if(_salBreakdownOpen){
+    renderSalBreakdown(cfg,moData,res);
+  }
+  if(_salHistWrapOpen){
+    if(shouldSaveCfg&&!flushNow){
+      clearTimeout(window._salHistRenderTimer);
+      window._salHistRenderTimer=setTimeout(()=>renderSalHistoryList(cfg,moData),180);
+    }else{
+      clearTimeout(window._salHistRenderTimer);
+      renderSalHistoryList(cfg,moData);
+    }
+  }
+}
+
+function renderSalBreakdown(cfg,moData,res){
   // 급여명세서와 1:1로 일치하는 개별 항목 분리 표시 (모든 항목 글자색 기본급과 동일한 var(--tx) 적용)
   const box=document.getElementById('sal-breakdown');
+  if(!box)return;
   const hdSubTxt=res.hdH>8
     ?`당월 공휴일 ${res.effHdCnt}회 (회당 8h×1.5 + ${res.hdH-8}h×2.0 = 17h분)`
     :`당월 공휴일 ${res.effHdCnt}회 (${res.addHdHours}h × 1.5배)`;
@@ -5900,13 +6001,6 @@ function calcSalary(shouldSaveCfg){
     `).join('');
   }
 
-  if(shouldSaveCfg){
-    clearTimeout(window._salHistRenderTimer);
-    window._salHistRenderTimer=setTimeout(()=>renderSalHistoryList(cfg,moData),60);
-  }else{
-    clearTimeout(window._salHistRenderTimer);
-    renderSalHistoryList(cfg,moData);
-  }
 }
 
 async function openDgSheet(date){
@@ -5946,8 +6040,11 @@ async function openDgSheet(date){
 
 async function saveDgMyShift(){
   if(!dgEditDate)return;
-  const k=dkey(dgEditDate),sh=document.querySelector('input[name="dg-sh"]:checked')?.value;
-  const bSh=getBaseShift(dgEditDate);
+  const targetDate=dgEditDate;
+  const k=dkey(targetDate),sh=document.querySelector('input[name="dg-sh"]:checked')?.value;
+  const prevSh=getShift(targetDate);
+  const prevShiftSnap=_captureShiftSnapshot(k);
+  const bSh=getBaseShift(targetDate);
   if(sh===bSh){
     if(S.ov[k]){
       delete S.ov[k].shift;
@@ -5963,7 +6060,11 @@ async function saveDgMyShift(){
       S.ov[k].shift=sh;S.ov[k].manualShift=true;
     }
   }
-  _salStatsMemoKey='';cs('dg-sov');renderDgCal();refreshCal();updateVacSum();showToast('저장되었습니다');await saveProfile();
+  const changedToVac=(sh==='vc'&&prevSh!=='vc');
+  const defLeaveType=isDayWorkFri(targetDate)?'오전반차':'연차';
+  _salStatsMemoKey='';cs('dg-sov');renderDgCal();refreshCal();updateVacSum();
+  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}else{showToast('저장되었습니다');}
+  await saveProfile();
 }
 
 function resolveRequesterBaseShift(baseShift,reqUid,dateKey,divsMap){
@@ -7242,9 +7343,7 @@ function _compressImageForOcr(file){
     const img=new Image();
     let objUrl='';
     const cleanup=()=>{if(objUrl){try{URL.revokeObjectURL(objUrl);}catch(e){}objUrl='';}};
-    img.onload=()=>{
-      cleanup();
-      // 가로·세로 최대 변을 960px로 맞춰 한글 식단표 가독성은 유지하면서 전송 용량을 ~80KB로 경량화
+    const drawResized=()=>{
       const maxDim=960;
       let w=img.width,h=img.height;
       if(w>maxDim||h>maxDim){
@@ -7257,27 +7356,13 @@ function _compressImageForOcr(file){
       ctx.fillStyle='#ffffff';
       ctx.fillRect(0,0,w,h);
       ctx.drawImage(img,0,0,w,h);
-      const dataUrl=cv.toDataURL('image/jpeg',0.74);
-      resolve(dataUrl);
+      resolve(cv.toDataURL('image/jpeg',0.74));
     };
+    img.onload=()=>{cleanup();drawResized();};
     img.onerror=()=>{
       cleanup();
       const reader=new FileReader();
-      reader.onload=e=>{img.onload=()=>{
-        const maxDim=960;
-        let w=img.width,h=img.height;
-        if(w>maxDim||h>maxDim){
-          if(w>=h){h=Math.round(h*(maxDim/w));w=maxDim;}
-          else{w=Math.round(w*(maxDim/h));h=maxDim;}
-        }
-        const cv=document.createElement('canvas');
-        cv.width=w;cv.height=h;
-        const ctx=cv.getContext('2d');
-        ctx.fillStyle='#ffffff';
-        ctx.fillRect(0,0,w,h);
-        ctx.drawImage(img,0,0,w,h);
-        resolve(cv.toDataURL('image/jpeg',0.74));
-      };img.onerror=reject;img.src=e.target.result;};
+      reader.onload=e=>{img.onload=drawResized;img.onerror=reject;img.src=e.target.result;};
       reader.onerror=reject;
       reader.readAsDataURL(file);
     };
@@ -7328,7 +7413,7 @@ async function rerunMuOcr(){
     return;
   }
   stEl.style.color='var(--a)';
-  stEl.innerHTML='<div class="sp" style="margin-right:6px"></div> 식단표 내용을 읽고 있습니다... (1초)';
+  stEl.innerHTML='<div class="sp" style="margin-right:6px"></div> 식단표 내용을 읽고 있습니다... (<span id="mu-ocr-sec">1</span>초)';
 
   // 하단의 깨알 같은 원산지·영양소 문구를 읽느라 모델이 추론 시간을 허비하지 않도록 표 내부 메뉴만 추출
   const promptText=`하단 원산지·영양량 등 작은 글씨는 모두 무시하고, 표 안의 월~금 5일 점심·저녁 메뉴명만 즉시 JSON으로 출력해.
@@ -7338,10 +7423,8 @@ async function rerunMuOcr(){
   let parsed=null,lastErr='',keyRefreshed=false;
   const t0=Date.now();
   const timerIv=setInterval(()=>{
-    const sec=Math.max(1,Math.floor((Date.now()-t0)/1000));
-    if(stEl&&stEl.style.display!=='none'){
-      stEl.innerHTML=`<div class="sp" style="margin-right:6px"></div> 식단표 내용을 읽고 있습니다... (${sec}초)`;
-    }
+    const secEl=document.getElementById('mu-ocr-sec');
+    if(secEl)secEl.textContent=String(Math.max(1,Math.floor((Date.now()-t0)/1000)));
   },500);
 
   function _buildGenConfig(cleanModel,mode){
@@ -7487,8 +7570,13 @@ async function rerunMuOcr(){
 
   if(parsed.mondayMonth&&parsed.mondayDay){
     const curVal=document.getElementById('mu-monday-date').value;
-    const baseYr=curVal?parseInt(curVal.slice(0,4),10):new Date().getFullYear();
-    const candKey=`${baseYr}-${String(parsed.mondayMonth).padStart(2,'0')}-${String(parsed.mondayDay).padStart(2,'0')}`;
+    const nowDt=new Date();
+    let baseYr=curVal?parseInt(curVal.slice(0,4),10):nowDt.getFullYear();
+    const curMo=curVal?parseInt(curVal.slice(5,7),10):(nowDt.getMonth()+1);
+    const ocrMo=parseInt(parsed.mondayMonth,10);
+    if(curMo>=11&&ocrMo<=2)baseYr++;
+    else if(curMo<=2&&ocrMo>=11)baseYr--;
+    const candKey=`${baseYr}-${String(ocrMo).padStart(2,'0')}-${String(parsed.mondayDay).padStart(2,'0')}`;
     const p=candKey.split('-');
     const candDt=new Date(+p[0],+p[1]-1,+p[2]);
     if(!isNaN(candDt.getTime())){
@@ -7572,8 +7660,6 @@ let _mealsPrefetched=false;
 async function prefetchCurrentMonthMeals(){
   if(_mealsPrefetched||!FB)return;
   _mealsPrefetched=true;
-  // 서버에 새로 등록/변경된 OCR API 키가 있으면 조용히 로컬 캐시 갱신
-  getSharedOcrApiKey(true);
   const t=new Date();
   const monKey=_getMondayOfDate(t);
   fetchMealBoardFromServer(monKey);
@@ -7727,6 +7813,8 @@ window.handleBackPress=function(){
   const lb=document.getElementById('img-lightbox');
   const isLbVisible=_lightboxOpen||(lb&&(lb.classList.contains('op')||lb.style.opacity==='1'));
   if(isLbVisible){closeLightbox(true);return true;}
+  const vacToast=document.getElementById('vac-apply-toast');
+  if(vacToast&&vacToast.classList.contains('sh')){hideVacApplyToast();return true;}
   const openSov=_getTopOpenSov();
   if(openSov){
     if(openSov.id==='sal-sov'&&typeof _salViewMode!=='undefined'&&_salViewMode==='settings'){
@@ -7923,6 +8011,7 @@ function renderSettings(){
   if(hdCard){hdCard.style.display=isAdmin()?'':'none';if(isAdmin()&&hdMgrOpen)renderHolidayList();}
   const ocrCard=document.getElementById('ocr-key-card');
   if(ocrCard){ocrCard.style.display=isAdmin()?'':'none';}
+  renderVacAutoSettings();
 }
 function setTheme(m){document.body.classList.toggle('light',m==='light');document.querySelector('meta[name="theme-color"]').setAttribute('content',m==='light'?'#f4f4f6':'#0f1117');ls.s('theme',m);try{if(window.Android&&typeof window.Android.syncTheme==='function')window.Android.syncTheme(m==='light');}catch(e){}renderSettings();if(S.events)renderEventList(S.events);renderMemoList();if(S.topId&&S.divId)renderCal();if(document.getElementById('page-dg')?.classList.contains('on'))renderDgCal();syncToWidget(true);}
 function applyTheme(){const m=ls.g('theme')==='dark'?'dark':'light';document.body.classList.toggle('light',m==='light');document.querySelector('meta[name="theme-color"]')?.setAttribute('content',m==='light'?'#f4f4f6':'#0f1117');try{if(window.Android&&typeof window.Android.syncTheme==='function')window.Android.syncTheme(m==='light');}catch(e){}}
@@ -8205,6 +8294,319 @@ async function cleanOrphanedDbData(){
 
 let toastT;
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('sh');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('sh'),2300);}
+let _vacApplyTimer=null;
+let _vacApplyPending={dateKey:'',leaveType:'연차',prevShiftSnap:null};
+let _vacRollbackPending=null;
+
+function _vacRollbackKey(){return 'vac_rollback_'+(S.myId||'local');}
+function _captureShiftSnapshot(dateKey){
+  const cur=S.ov?.[dateKey];
+  if(!cur||!Object.prototype.hasOwnProperty.call(cur,'shift')||!cur.shift){
+    return {hasShift:false,shift:'',manualShift:false,fromRecruit:null,fromMyRecruit:false};
+  }
+  return {
+    hasShift:true,
+    shift:cur.shift,
+    manualShift:!!cur.manualShift,
+    fromRecruit:cur.fromRecruit||null,
+    fromMyRecruit:!!cur.fromMyRecruit
+  };
+}
+function _saveVacRollbackPending(dateKey,prevShiftSnap){
+  if(!dateKey||!prevShiftSnap)return;
+  _vacRollbackPending={dateKey,prevShiftSnap,createdAt:Date.now()};
+  ls.s(_vacRollbackKey(),_vacRollbackPending);
+}
+function _loadVacRollbackPending(){
+  if(_vacRollbackPending)return _vacRollbackPending;
+  const saved=ls.g(_vacRollbackKey());
+  if(saved&&saved.dateKey&&saved.prevShiftSnap){
+    _vacRollbackPending=saved;
+    return saved;
+  }
+  return null;
+}
+function _clearVacRollbackPending(){
+  _vacRollbackPending=null;
+  ls.d(_vacRollbackKey());
+}
+async function _restoreShiftSnapshot(dateKey,snap){
+  if(!dateKey||!snap)return false;
+  if(S.ov?.[dateKey]?.shift!=='vc')return false;
+  if(snap.hasShift&&snap.shift){
+    if(!S.ov[dateKey])S.ov[dateKey]={};
+    S.ov[dateKey].shift=snap.shift;
+    if(snap.manualShift)S.ov[dateKey].manualShift=true;
+    else delete S.ov[dateKey].manualShift;
+    if(snap.fromRecruit)S.ov[dateKey].fromRecruit=snap.fromRecruit;
+    else delete S.ov[dateKey].fromRecruit;
+    if(snap.fromMyRecruit)S.ov[dateKey].fromMyRecruit=true;
+    else delete S.ov[dateKey].fromMyRecruit;
+  }else if(S.ov[dateKey]){
+    delete S.ov[dateKey].shift;
+    delete S.ov[dateKey].manualShift;
+    delete S.ov[dateKey].fromRecruit;
+    delete S.ov[dateKey].fromMyRecruit;
+    if(!S.ov[dateKey].memo)delete S.ov[dateKey];
+  }
+  _salStatsMemoKey='';
+  renderCal();
+  if(document.getElementById('page-dg')?.classList.contains('on'))renderDgCal();
+  updateVacSum();
+  syncToWidget(true);
+  await saveProfile();
+  return true;
+}
+let _deferredLeaveResult=null;
+let _handlingLeaveResult=false;
+
+async function _applyLeaveResultNow(dateKey,submitted){
+  if(!dateKey||_handlingLeaveResult)return;
+  if(!S.myId){
+    _deferredLeaveResult={dateKey,submitted:!!submitted};
+    return;
+  }
+  const pending=_loadVacRollbackPending();
+  _handlingLeaveResult=true;
+  try{
+    if(pending&&pending.dateKey===dateKey){
+      _clearVacRollbackPending();
+      if(submitted){
+        showToast('휴가 결재 상신이 완료되었습니다');
+        return;
+      }
+      const reverted=await _restoreShiftSnapshot(dateKey,pending.prevShiftSnap);
+      if(reverted){
+        showToast('결재를 올리지 않아 바꾸기 전 근무로 유지되었습니다');
+      }
+      return;
+    }
+    if(pending&&Date.now()-(pending.createdAt||0)>30*60*1000)_clearVacRollbackPending();
+    if(!submitted&&S.ov?.[dateKey]?.shift==='vc'){
+      const reverted=await _restoreShiftSnapshot(dateKey,{hasShift:false,shift:'',manualShift:false,fromRecruit:null,fromMyRecruit:false});
+      if(reverted){
+        showToast('결재를 올리지 않아 바꾸기 전 근무로 유지되었습니다');
+      }
+    }
+  }finally{
+    _handlingLeaveResult=false;
+  }
+}
+
+window.onLeaveApplyResult=function(dateKey,submitted){
+  _applyLeaveResultNow(dateKey,!!submitted);
+};
+
+function checkPendingNativeLeaveResult(){
+  if(_deferredLeaveResult&&S.myId){
+    const d=_deferredLeaveResult;
+    _deferredLeaveResult=null;
+    _applyLeaveResultNow(d.dateKey,d.submitted);
+    return;
+  }
+  const br=getLeaveBridge();
+  if(!br||typeof br.consumeLeaveApplyResult!=='function')return;
+  try{
+    const raw=br.consumeLeaveApplyResult();
+    if(!raw)return;
+    const parsed=JSON.parse(raw);
+    if(parsed&&parsed.date){
+      _applyLeaveResultNow(parsed.date,!!parsed.submitted);
+    }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')setTimeout(checkPendingNativeLeaveResult,80);
+});
+window.addEventListener('focus',()=>{
+  setTimeout(checkPendingNativeLeaveResult,80);
+});
+
+function getLeaveBridge(){
+  if(window.AndroidBridge&&typeof window.AndroidBridge.openLeaveApply==='function')return window.AndroidBridge;
+  if(window.Android&&typeof window.Android.openLeaveApply==='function')return window.Android;
+  return null;
+}
+
+function renderVacAutoSettings(){
+  const badge=document.getElementById('vac-acct-badge');
+  const desc=document.getElementById('vac-acct-desc');
+  const idInp=document.getElementById('vac-id-inp');
+  const pwInp=document.getElementById('vac-pw-inp');
+  const delBtn=document.getElementById('vac-del-btn');
+  if(!badge||!idInp||!pwInp)return;
+  const br=getLeaveBridge();
+  if(!br){
+    badge.textContent='앱 전용';
+    badge.style.background='var(--bg3)';
+    badge.style.color='var(--tx3)';
+    if(desc)desc.textContent='※ 안드로이드 앱에서 저장 시 이 핸드폰에만 암호화 저장됩니다. (서버 전송 안 함)';
+    if(delBtn)delBtn.style.display='none';
+    return;
+  }
+  const hasAcct=(typeof br.hasLeaveAccount==='function')&&!!br.hasLeaveAccount();
+  if(hasAcct){
+    badge.textContent='저장됨';
+    badge.style.background='var(--vac-bg)';
+    badge.style.color='var(--vac)';
+    if(desc)desc.textContent='※ 아이디와 비밀번호가 이 핸드폰에만 암호화 저장되어 있습니다. (서버 전송 안 함)';
+    if(document.activeElement!==idInp&&typeof br.getSavedLeaveId==='function'){
+      idInp.value=br.getSavedLeaveId()||'';
+    }
+    if(document.activeElement!==pwInp){
+      pwInp.value='';
+      pwInp.placeholder='저장됨 (변경할 때만 재입력)';
+    }
+    if(delBtn)delBtn.style.display='';
+  }else{
+    badge.textContent='미등록';
+    badge.style.background='var(--bg3)';
+    badge.style.color='var(--tx3)';
+    if(desc)desc.textContent='※ 아이디와 비밀번호는 서버에 전송되지 않고 이 핸드폰에만 암호화 저장됩니다.';
+    if(document.activeElement!==pwInp)pwInp.placeholder='비밀번호 입력';
+    if(delBtn)delBtn.style.display='none';
+  }
+}
+
+function toggleVacPwVis(){
+  const inp=document.getElementById('vac-pw-inp');
+  const btn=document.getElementById('vac-pw-vis-btn');
+  if(!inp)return;
+  const isPw=inp.type==='password';
+  inp.type=isPw?'text':'password';
+  if(btn)btn.textContent=isPw?'숨김':'보기';
+}
+
+function saveVacAccountSettings(){
+  const idInp=document.getElementById('vac-id-inp');
+  const pwInp=document.getElementById('vac-pw-inp');
+  const id=(idInp?.value||'').trim();
+  const pw=pwInp?.value||'';
+  if(!id||!pw){showToast('아이디와 비밀번호를 모두 입력해주세요');return;}
+  const br=getLeaveBridge();
+  if(!br||typeof br.saveLeaveAccount!=='function'){
+    showToast('안드로이드 앱에서만 핸드폰 암호화 저장이 가능합니다');
+    return;
+  }
+  try{
+    const ok=br.saveLeaveAccount(id,pw);
+    if(ok===false){
+      showToast('계정 저장에 실패했습니다. 다시 시도해주세요');
+      return;
+    }
+    if(pwInp){pwInp.value='';pwInp.type='password';}
+    const vBtn=document.getElementById('vac-pw-vis-btn');
+    if(vBtn)vBtn.textContent='보기';
+    renderVacAutoSettings();
+    showToast('이 핸드폰에만 안전하게 저장되었습니다');
+  }catch(e){
+    showToast('저장 중 오류가 발생했습니다');
+  }
+}
+
+async function clearVacAccountSettings(){
+  const br=getLeaveBridge();
+  if(!br||typeof br.clearLeaveAccount!=='function')return;
+  if(!(await askConfirm('이 핸드폰에 저장된 아이디와 비밀번호를 삭제할까요?')))return;
+  try{
+    br.clearLeaveAccount();
+    const idInp=document.getElementById('vac-id-inp');
+    const pwInp=document.getElementById('vac-pw-inp');
+    if(idInp)idInp.value='';
+    if(pwInp){pwInp.value='';pwInp.type='password';}
+    const vBtn=document.getElementById('vac-pw-vis-btn');
+    if(vBtn)vBtn.textContent='보기';
+    renderVacAutoSettings();
+    showToast('저장된 계정이 삭제되었습니다');
+  }catch(e){
+    showToast('삭제 중 오류가 발생했습니다');
+  }
+}
+
+function _resetVacApplyTimer(){
+  clearTimeout(_vacApplyTimer);
+  _vacApplyTimer=setTimeout(hideVacApplyToast,7000);
+}
+
+function _updateVacApplyMsg(){
+  const msgEl=document.getElementById('vac-apply-msg');
+  if(!msgEl||!_vacApplyPending.dateKey)return;
+  const dt=new Date(_vacApplyPending.dateKey+'T00:00:00');
+  const dow=['일','월','화','수','목','금','토'][dt.getDay()];
+  msgEl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${dow}) ${_vacApplyPending.leaveType} 신청할까요?`;
+}
+
+function pickVacApplyType(type){
+  _vacApplyPending.leaveType=type||'연차';
+  document.querySelectorAll('#vac-apply-types .vac-type-btn').forEach(btn=>{
+    btn.classList.toggle('on',btn.dataset.type===_vacApplyPending.leaveType);
+  });
+  _updateVacApplyMsg();
+  const reasonEl=document.getElementById('vac-apply-reason');
+  if(document.activeElement!==reasonEl)_resetVacApplyTimer();
+}
+
+function showVacApplyToast(dateKey,defaultType,prevShiftSnap){
+  const el=document.getElementById('vac-apply-toast');
+  const reasonEl=document.getElementById('vac-apply-reason');
+  if(!el)return;
+  _vacApplyPending={dateKey,leaveType:defaultType||'연차',prevShiftSnap:prevShiftSnap||null};
+  if(reasonEl)reasonEl.value='개인사유';
+  pickVacApplyType(_vacApplyPending.leaveType);
+  const plainT=document.getElementById('toast');
+  if(plainT){plainT.classList.remove('sh');clearTimeout(toastT);}
+  el.classList.add('sh');
+  _resetVacApplyTimer();
+}
+
+function hideVacApplyToast(){
+  clearTimeout(_vacApplyTimer);
+  _vacApplyTimer=null;
+  document.getElementById('vac-apply-toast')?.classList.remove('sh');
+}
+
+async function submitVacApplyFromToast(){
+  const dateKey=_vacApplyPending.dateKey;
+  const leaveType=_vacApplyPending.leaveType||'연차';
+  const prevShiftSnap=_vacApplyPending.prevShiftSnap;
+  const reason=(document.getElementById('vac-apply-reason')?.value||'').trim()||'개인사유';
+  hideVacApplyToast();
+  if(!dateKey)return;
+  const br=getLeaveBridge();
+  if(br){
+    const hasAcct=(typeof br.hasLeaveAccount==='function')?!!br.hasLeaveAccount():true;
+    if(!hasAcct){
+      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap);
+      showToast('설정에서 아이디·비밀번호를 먼저 저장해주세요');
+      goTab('settings');
+      setTimeout(()=>document.getElementById('vac-acct-card')?.scrollIntoView({behavior:'smooth',block:'center'}),160);
+      return;
+    }
+    if(prevShiftSnap)_saveVacRollbackPending(dateKey,prevShiftSnap);
+    try{
+      br.openLeaveApply(dateKey,leaveType,reason);
+    }catch(e){
+      _clearVacRollbackPending();
+      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap);
+      showToast('연차 신청 화면을 여는 중 오류가 발생했습니다');
+    }
+  }else{
+    showToast('안드로이드 앱에서만 연차 자동신청을 사용할 수 있습니다');
+  }
+}
+
+(function bindVacApplyToastEvents(){
+  const rInp=document.getElementById('vac-apply-reason');
+  if(!rInp)return;
+  rInp.addEventListener('focus',()=>clearTimeout(_vacApplyTimer));
+  rInp.addEventListener('input',()=>clearTimeout(_vacApplyTimer));
+  rInp.addEventListener('blur',()=>{
+    if(document.getElementById('vac-apply-toast')?.classList.contains('sh'))_resetVacApplyTimer();
+  });
+  rInp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();submitVacApplyFromToast();}
+  });
+})();
 function renderSavedAccts(){
   const box=document.getElementById('saved-accts');if(!box)return;box.innerHTML='';
   const sess=ls.g('sess');if(!sess?.name)return;
@@ -8285,6 +8687,51 @@ function cleanupStaleLocalStorage(){
 }
 cleanupStaleLocalStorage();
 
+const APP_UPDATE_NOTICE_KEY='sc_new_app_notice_v1_seen';
+const APP_UPDATE_DOWNLOAD_URL='https://zerevor-hue.github.io/shift-calender/download.html';
+let _appUpdateNoticeScheduled=false;
+function _hasNewAndroidApp(){
+  return !!(window.AndroidBridge&&typeof window.AndroidBridge.openLeaveApply==='function');
+}
+function _markAppUpdateNoticeSeen(){
+  try{localStorage.setItem(APP_UPDATE_NOTICE_KEY,'1');}catch(e){}
+}
+function dismissAppUpdateNotice(){
+  _markAppUpdateNoticeSeen();
+  cs('app-update-sov');
+}
+function _fallbackCopyText(txt){
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=txt;ta.style.cssText='position:fixed;left:-9999px;top:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');
+    document.body.removeChild(ta);
+  }catch(e){}
+}
+function copyAppUpdateLink(){
+  const done=()=>showToast('다운로드 주소가 복사되었습니다');
+  if(navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
+    navigator.clipboard.writeText(APP_UPDATE_DOWNLOAD_URL).then(done).catch(()=>{_fallbackCopyText(APP_UPDATE_DOWNLOAD_URL);done();});
+  }else{
+    _fallbackCopyText(APP_UPDATE_DOWNLOAD_URL);done();
+  }
+}
+function maybeShowAppUpdateNotice(delayMs){
+  if(_appUpdateNoticeScheduled)return;
+  if(_hasNewAndroidApp()){_markAppUpdateNoticeSeen();return;}
+  try{if(localStorage.getItem(APP_UPDATE_NOTICE_KEY)==='1')return;}catch(e){}
+  _appUpdateNoticeScheduled=true;
+  setTimeout(()=>{
+    try{if(localStorage.getItem(APP_UPDATE_NOTICE_KEY)==='1')return;}catch(e){}
+    if(_hasNewAndroidApp()){_markAppUpdateNoticeSeen();return;}
+    const loginEl=document.getElementById('login-screen');
+    if(loginEl&&!loginEl.classList.contains('h')){_appUpdateNoticeScheduled=false;return;}
+    if(_getTopOpenSov()){_appUpdateNoticeScheduled=false;return;}
+    _markAppUpdateNoticeSeen();
+    os('app-update-sov');
+  },typeof delayMs==='number'?delayMs:(window.Android?400:1150));
+}
+
 let _instantBooted=false;
 function instantBootFromCache(){
   if(_instantBooted)return false;
@@ -8318,8 +8765,10 @@ function instantBootFromCache(){
   document.getElementById('login-screen').classList.add('h');
   if(window.Android){
     document.getElementById('splash').classList.add('h');
+    maybeShowAppUpdateNotice(380);
   }else{
     setTimeout(()=>document.getElementById('splash').classList.add('h'),950);
+    maybeShowAppUpdateNotice(1150);
   }
   return true;
 }
@@ -8343,6 +8792,7 @@ async function boot(){
   }
   startEventListen();
   await refreshCal(true);
+  maybeShowAppUpdateNotice(350);
   // 초기 달력 렌더링 직후 비핵심 백그라운드 동기화(대근모집·공휴일·급식)를 순차 실행해 부팅 체감 속도 극대화
   setTimeout(()=>{
     startDgRecruitListen();
@@ -8364,6 +8814,10 @@ async function onFbReady(){
         FB.get('profiles/'+S.myId)
       ]);
       if(acctRes.ok&&(!acctRes.val||(acctRes.val.myId&&acctRes.val.myId!==sess.id))){
+        if(eventUnsub){eventUnsub();eventUnsub=null;_eventListenTopId='';}
+        if(dgRecruitListUnsub){dgRecruitListUnsub();dgRecruitListUnsub=null;}
+        if(tcalUnsub){tcalUnsub();tcalUnsub=null;}
+        stopChat();
         ls.d('sess');
         ls.d('prof_'+sess.id);
         try{if(window.Android&&typeof window.Android.clearPattern==='function')window.Android.clearPattern();}catch(e){}
@@ -8391,11 +8845,12 @@ async function onFbReady(){
       }
       const nextProfSig=JSON.stringify({ov:S.ov,vacTotal:S.vacTotal,topId:S.topId,divId:S.divId});
       window._profChangedOnBoot=(prevProfSig!==nextProfSig);
-      if(S.myId)ls.s('prof_'+S.myId,{myName:S.myName,myColor:S.myColor,ov:S.ov,vacTotal:S.vacTotal,topId:S.topId,topName:S.topName,topColor:S.topColor,divId:S.divId,divName:S.divName,favMeals:Array.isArray(S.favMeals)?S.favMeals:[],hateMeals:Array.isArray(S.hateMeals)?S.hateMeals:[]});
+      if(S.myId)ls.s('prof_'+S.myId,{myName:S.myName,myColor:S.myColor,ov:S.ov,vacTotal:S.vacTotal,topId:S.topId,topName:S.topName,topColor:S.topColor,divId:S.divId,divName:S.divName,favMeals:Array.isArray(S.favMeals)?S.favMeals:[],hateMeals:Array.isArray(S.hateMeals)?S.hateMeals:[],updatedAt:S.updatedAt||Date.now()});
       S.myName=sess.name;S.isAdmin=(sess.name===ADMIN_NAME);
       document.getElementById('splash').classList.add('h');
       document.getElementById('login-screen').classList.add('h');
       await boot();
+      checkPendingNativeLeaveResult();
       return;
     }catch(e){
       console.error(e);
@@ -8668,6 +9123,7 @@ else{window.addEventListener('fbReady',onFbReady,{once:true});setTimeout(()=>{if
       }else{
         if(bp)bp.classList.remove('on');
         if(nb)nb.classList.remove('on');
+        window.closeBusTab&&window.closeBusTab();
         _origGoTab(t);
       }
     };
@@ -8676,7 +9132,7 @@ else{window.addEventListener('fbReady',onFbReady,{once:true});setTimeout(()=>{if
     const _origBack=window.handleBackPress;
     window._busBackWrapped=true;
     window.handleBackPress=function(){
-      if(document.querySelector('.sov.op')||document.querySelector('#img-lightbox.op')){
+      if(document.querySelector('.sov.op')||document.querySelector('#img-lightbox.op')||document.querySelector('#vac-apply-toast.sh')){
         return _origBack();
       }
       const bp=$b('page-bus');
@@ -9148,22 +9604,13 @@ else{window.addEventListener('fbReady',onFbReady,{once:true});setTimeout(()=>{if
           }).setView([37.305,126.595],11);
 
           L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-            maxNativeZoom:10,
+            minZoom:10,
             maxZoom:16,
             bounds:viewBounds,
             keepBuffer:0,
             updateWhenIdle:true,
             updateWhenZooming:false,
             attribution:'&copy; OpenStreetMap'
-          }).addTo(map);
-
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-            minZoom:11,
-            maxZoom:16,
-            bounds:detailBounds,
-            keepBuffer:0,
-            updateWhenIdle:true,
-            updateWhenZooming:false
           }).addTo(map);
 
           map.on('zoomend',updateZoom);
@@ -9175,8 +9622,36 @@ else{window.addEventListener('fbReady',onFbReady,{once:true});setTimeout(()=>{if
     });
   }
 
+  let busValCb=null, connRef=null, connValCb=null;
+  function attachBusRealtime(){
+    if(busRef&&!busValCb){
+      busValCb=snap=>{latest=snap.val();renderViewer();};
+      busRef.on('value',busValCb);
+    }
+    if(connRef&&!connValCb){
+      connValCb=snap=>{
+        if(snap.val()===true){
+          hasConnOnce=true;
+          if(isOfflineB)hideB();
+          if(sharing&&isOwn())busRef.onDisconnect().update({sharing:false}).catch(()=>{});
+        }else if(hasConnOnce){
+          showB('네트워크 연결이 끊어졌습니다. 마지막 확인 위치를 표시합니다.',true,true);
+        }
+      };
+      connRef.on('value',connValCb);
+    }
+    if(!viewIv)viewIv=setInterval(()=>{if(isBusPageOn())renderViewer();},30000);
+  }
+  function detachBusRealtime(){
+    if(viewIv){clearInterval(viewIv);viewIv=null;}
+    if(sharing&&!getNativeBus())return;
+    if(busRef&&busValCb){busRef.off('value',busValCb);busValCb=null;}
+    if(connRef&&connValCb){connRef.off('value',connValCb);connValCb=null;}
+  }
+  window.closeBusTab=detachBusRealtime;
+
   function initFb(retry){
-    if(fbBound)return;
+    if(fbBound){attachBusRealtime();return;}
     if(!window.firebase||!window.firebase.database){
       if((retry||0)<25){setTimeout(()=>initFb((retry||0)+1),300);return;}
       showB('실시간 서버 연결 실패: 네트워크를 확인해 주세요.',true);
@@ -9187,19 +9662,10 @@ else{window.addEventListener('fbReady',onFbReady,{once:true});setTimeout(()=>{if
       const db=window.firebase.database(app);
       busRef=db.ref('buses/'+BUS_DB_KEY);
       logsRef=db.ref('busLogs/'+BUS_DB_KEY);
+      connRef=db.ref('.info/connected');
       fbBound=true;
-      busRef.on('value',snap=>{latest=snap.val();renderViewer();});
+      attachBusRealtime();
       loadLogsFromDb(false);
-      db.ref('.info/connected').on('value',snap=>{
-        if(snap.val()===true){
-          hasConnOnce=true;
-          if(isOfflineB)hideB();
-          if(sharing&&isOwn())busRef.onDisconnect().update({sharing:false}).catch(()=>{});
-        }else if(hasConnOnce){
-          showB('네트워크 연결이 끊어졌습니다. 마지막 확인 위치를 표시합니다.',true,true);
-        }
-      });
-      if(!viewIv)viewIv=setInterval(()=>{if(isBusPageOn())renderViewer();},30000);
     }catch(e){showB('서버 연결 오류: '+e.message,true);}
   }
 
