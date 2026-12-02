@@ -347,12 +347,14 @@ body.light .cal-stab.on{background:#fff;color:var(--tx);box-shadow:0 2px 6px rgb
 .wdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
 .wname{font-size:.78rem;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsub{font-size:.53rem;font-weight:700;flex-shrink:0}
-.tcal-hdr-row{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:nowrap}
-.tcal-day-pills{display:inline-flex;align-items:center;gap:2px;background:var(--bg3);border:1px solid var(--bd);padding:2px;border-radius:999px;flex-shrink:0}
-.tcal-dpill{background:transparent;border:none;color:var(--tx3);font-family:inherit;font-size:.63rem;font-weight:800;padding:3px 6.5px;border-radius:999px;cursor:pointer;line-height:1.1;white-space:nowrap}
+.tcal-hdr-row{display:flex;align-items:center;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.tcal-day-pills{display:inline-flex;align-items:center;gap:1.5px;background:var(--bg3);border:1px solid var(--bd);padding:2px;border-radius:999px;flex-shrink:0}
+.tcal-dpill{background:transparent;border:none;color:var(--tx3);font-family:inherit;font-size:.62rem;font-weight:800;padding:3px 6.5px;border-radius:999px;cursor:pointer;line-height:1.1;white-space:nowrap}
+.tcal-dpill.tcal-darrow{color:var(--tx2);padding:3px 7px;font-size:.58rem}
+.tcal-dpill:active{background:var(--bg2);color:var(--tx)}
 .tcal-dpill.on{background:var(--bg2);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.18)}
 body.light .tcal-dpill.on{background:#fff;color:var(--tx);box-shadow:0 1px 4px rgba(15,23,42,.1)}
-.tcal-fetch-pill{margin-left:auto;background:var(--a-bg);color:var(--a);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:3.5px 9px;font-family:inherit;font-size:.64rem;font-weight:800;line-height:1.1;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.tcal-fetch-pill{margin-left:auto;background:var(--a-bg);color:var(--a);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:3.5px 8.5px;font-family:inherit;font-size:.63rem;font-weight:800;line-height:1.1;white-space:nowrap;cursor:pointer;flex-shrink:0}
 .tcal-fetch-pill:active{filter:brightness(.92)}
 .tcal-fetch-pill:disabled{opacity:.55;cursor:default}
 
@@ -1358,9 +1360,9 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
       <div class="tcal-hdr-row">
         <div class="stitle" id="today-lbl" style="margin-bottom:0;white-space:nowrap;flex-shrink:0">오늘의 근무자</div>
         <div class="tcal-day-pills" id="tcal-day-pills">
-          <button type="button" class="tcal-dpill" data-off="-1" onclick="setTcalDayOffset(-1)">전일</button>
+          <button type="button" class="tcal-dpill tcal-darrow" aria-label="이전 날짜" onclick="stepTcalDayOffset(-1)">◀</button>
           <button type="button" class="tcal-dpill on" data-off="0" onclick="setTcalDayOffset(0)">오늘</button>
-          <button type="button" class="tcal-dpill" data-off="1" onclick="setTcalDayOffset(1)">후일</button>
+          <button type="button" class="tcal-dpill tcal-darrow" aria-label="다음 날짜" onclick="stepTcalDayOffset(1)">▶</button>
         </div>
         <button type="button" id="btn-fetch-dept-leave" class="tcal-fetch-pill" onclick="fetchDeptLeavesFromPortal()">불러오기</button>
       </div>
@@ -4537,24 +4539,55 @@ let _tcalDayOffset=0;
 let _deptLeaveCache=null;
 let _deptLeaveCacheUid='';
 
-function _deptLeaveStoreKey(){return 'dept_leave_cache_v1_'+(S.myId||'local');}
+function _deptLeaveStoreKey(){return 'dept_leave_cache_v2_'+(S.myId||'local');}
+function _mergeDeptLeaveRanges(ranges){
+  const valid=(Array.isArray(ranges)?ranges:[])
+    .filter(r=>r&&typeof r.s==='string'&&typeof r.e==='string'&&r.s.length===10&&r.e.length===10&&r.s<=r.e)
+    .sort((a,b)=>a.s<b.s?-1:(a.s>b.s?1:(a.e<b.e?-1:1)));
+  const merged=[];
+  for(const r of valid){
+    if(!merged.length){merged.push({s:r.s,e:r.e});continue;}
+    const last=merged[merged.length-1];
+    if(r.s<=last.e){
+      if(r.e>last.e)last.e=r.e;
+    }else{
+      merged.push({s:r.s,e:r.e});
+    }
+  }
+  return merged.slice(-24);
+}
 function _getDeptLeaveStore(){
   const uidKey=S.myId||'local';
   if(_deptLeaveCache&&_deptLeaveCacheUid===uidKey)return _deptLeaveCache;
   _deptLeaveCacheUid=uidKey;
   const saved=ls.g(_deptLeaveStoreKey());
-  _deptLeaveCache=(saved&&typeof saved==='object'&&saved.leaves)?saved:{rangeStart:'',rangeEnd:'',leaves:{},updatedAt:0};
+  if(saved&&typeof saved==='object'&&saved.leaves){
+    if(!Array.isArray(saved.ranges)){
+      saved.ranges=(saved.rangeStart&&saved.rangeEnd)?[{s:saved.rangeStart,e:saved.rangeEnd}]:[];
+    }else{
+      saved.ranges=_mergeDeptLeaveRanges(saved.ranges);
+    }
+    _deptLeaveCache=saved;
+  }else{
+    _deptLeaveCache={rangeStart:'',rangeEnd:'',ranges:[],leaves:{},updatedAt:0};
+  }
   return _deptLeaveCache;
 }
-function _getDeptLeaveNamesForDate(dateKey){
+function _getDeptLeaveItemsForDate(dateKey){
   const store=_getDeptLeaveStore();
   const list=store.leaves?.[dateKey];
-  return Array.isArray(list)?list:[];
+  if(!Array.isArray(list))return [];
+  return list.map(entry=>{
+    if(typeof entry==='string')return {n:entry.trim(),t:''};
+    if(entry&&typeof entry==='object')return {n:String(entry.n||entry.name||'').trim(),t:String(entry.t||entry.type||'').trim()};
+    return {n:'',t:''};
+  }).filter(x=>x.n);
 }
 function _isDeptLeaveDateLoaded(dateKey){
   const store=_getDeptLeaveStore();
   if(!store.updatedAt)return false;
   if(Array.isArray(store.leaves?.[dateKey]))return true;
+  if(Array.isArray(store.ranges)&&store.ranges.some(r=>r&&r.s&&r.e&&dateKey>=r.s&&dateKey<=r.e))return true;
   if(store.rangeStart&&store.rangeEnd&&dateKey>=store.rangeStart&&dateKey<=store.rangeEnd)return true;
   return false;
 }
@@ -4570,10 +4603,10 @@ function _updateTcalDayHeader(){
   if(lbl){
     lbl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${['일','월','화','수','목','금','토'][dt.getDay()]}) 근무자`;
   }
-  document.querySelectorAll('#tcal-day-pills .tcal-dpill').forEach(btn=>{
-    const off=parseInt(btn.getAttribute('data-off')||'0',10);
-    btn.classList.toggle('on',off===_tcalDayOffset);
-  });
+  const todayBtn=document.querySelector('#tcal-day-pills .tcal-dpill[data-off="0"]');
+  if(todayBtn){
+    todayBtn.classList.toggle('on',_tcalDayOffset===0);
+  }
 }
 function setTcalDayOffset(offset){
   _tcalDayOffset=offset;
@@ -4581,6 +4614,9 @@ function setTcalDayOffset(offset){
   if(window._tcalDivsSnap){
     renderTodayWorkers(window._tcalDivsSnap);
   }
+}
+function stepTcalDayOffset(delta){
+  setTcalDayOffset(_tcalDayOffset+delta);
 }
 function _setDeptLeaveBtnLoading(loading){
   const btn=document.getElementById('btn-fetch-dept-leave');
@@ -4630,20 +4666,29 @@ window.onDeptLeavesFetched=function(jsonStr){
       }
       store.rangeStart=parsed.rangeStart;
       store.rangeEnd=parsed.rangeEnd;
+      store.ranges=_mergeDeptLeaveRanges([...(store.ranges||[]),{s:parsed.rangeStart,e:parsed.rangeEnd}]);
     }
-    for(const [k,names] of Object.entries(incoming)){
-      if(Array.isArray(names)&&names.length){
-        store.leaves[k]=names.map(n=>String(n||'').trim()).filter(Boolean);
+    for(const [k,items] of Object.entries(incoming)){
+      if(Array.isArray(items)&&items.length){
+        const clean=items.map(it=>{
+          if(typeof it==='string')return {n:it.trim(),t:''};
+          if(it&&typeof it==='object')return {n:String(it.n||it.name||'').trim(),t:String(it.t||it.type||'').trim()};
+          return {n:'',t:''};
+        }).filter(x=>x.n);
+        if(clean.length)store.leaves[k]=clean;
       }
     }
     store.updatedAt=Date.now();
     ls.s(_deptLeaveStoreKey(),store);
-    if(window._tcalDivsSnap){
-      renderTodayWorkers(window._tcalDivsSnap);
-    }
+    renderTodayWorkers(window._tcalDivsSnap||{});
     const curKey=dkey(_getTcalTargetDate());
-    const cnt=_getDeptLeaveNamesForDate(curKey).length;
-    showToast(cnt>0?`연차자 ${cnt}명 명단을 불러왔습니다`:'해당 날짜에 등록된 부서 연차자가 없습니다');
+    const inFetchedRange=!(parsed.rangeStart&&parsed.rangeEnd)||(curKey>=parsed.rangeStart&&curKey<=parsed.rangeEnd);
+    if(inFetchedRange){
+      const cnt=_getDeptLeaveItemsForDate(curKey).length;
+      showToast(cnt>0?`연차·휴가자 ${cnt}명 명단을 불러왔습니다`:'해당 날짜에 등록된 부서 휴가자가 없습니다');
+    }else{
+      showToast('부서 휴가자 명단을 불러왔습니다');
+    }
   }catch(e){
     showToast('연차자 데이터 처리 중 오류가 발생했습니다');
   }
@@ -4678,7 +4723,7 @@ function renderTodayWorkers(divs){
   const targetKey=dkey(targetDate);
   _updateTcalDayHeader();
   const topId=S.topId;
-  const day=[],night=[],otherNames=[],seenLeaveNames=new Set();
+  const day=[],night=[],otherList=[],seenLeaveMap=new Map();
   Object.entries(divs||{}).forEach(([divId,div])=>{
     if(!div) return;
     if(div.pattern)S.patCache[`${topId}_${divId}`]=div.pattern;
@@ -4689,22 +4734,29 @@ function renderTodayWorkers(divs){
       else if(sh==='nr'||sh==='ns')night.push(w);
       else if(sh==='vc'){
         const cleanNm=String(m.name||'').trim();
-        if(cleanNm&&!seenLeaveNames.has(cleanNm)){
-          seenLeaveNames.add(cleanNm);
-          otherNames.push(cleanNm);
+        if(cleanNm&&!seenLeaveMap.has(cleanNm)){
+          const item={n:cleanNm,t:'연차'};
+          seenLeaveMap.set(cleanNm,item);
+          otherList.push(item);
         }
       }
     });
   });
-  _getDeptLeaveNamesForDate(targetKey).forEach(nm=>{
-    const cleanNm=String(nm||'').trim();
-    if(cleanNm&&!seenLeaveNames.has(cleanNm)){
-      seenLeaveNames.add(cleanNm);
-      otherNames.push(cleanNm);
+  _getDeptLeaveItemsForDate(targetKey).forEach(it=>{
+    const cleanNm=it.n;
+    if(!cleanNm)return;
+    if(!seenLeaveMap.has(cleanNm)){
+      const item={n:cleanNm,t:it.t||''};
+      seenLeaveMap.set(cleanNm,item);
+      otherList.push(item);
+    }else if(it.t){
+      seenLeaveMap.get(cleanNm).t=it.t;
     }
   });
+  otherList.sort((a,b)=>a.n.localeCompare(b.n,'ko'));
   const box=document.getElementById('today-workers');box.innerHTML='';
-  if(!day.length&&!night.length&&!otherNames.length){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
+  const hasAnyMember=Object.values(divs||{}).some(d=>d&&d.members&&Object.keys(d.members).length>0);
+  if(!hasAnyMember&&!day.length&&!night.length&&!otherList.length&&!_isDeptLeaveDateLoaded(targetKey)){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
   const grid=document.createElement('div');
   grid.className='workers-grid';
   function makeCol(list,icon,label,clr,bg,subClr){
@@ -4723,16 +4775,19 @@ function renderTodayWorkers(divs){
   grid.appendChild(makeCol(day,'','주간','var(--a)','var(--a-bg)','var(--as)'));
   grid.appendChild(makeCol(night,'','야간','var(--n)','var(--n-bg)','var(--ns)'));
   box.appendChild(grid);
-  if(otherNames.length||_isDeptLeaveDateLoaded(targetKey)){
+  if(otherList.length||_isDeptLeaveDateLoaded(targetKey)){
     const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid var(--bd)';
     const lbl=document.createElement('div');lbl.style.cssText='width:100%;font-size:.65rem;color:var(--tx3);font-weight:700;margin-bottom:3px';
-    lbl.textContent=otherNames.length?`연차자 (${otherNames.length}명)`:'연차자';
+    lbl.textContent=otherList.length?`연차자 (${otherList.length}명)`:'연차자';
     row.appendChild(lbl);
-    if(otherNames.length){
-      otherNames.forEach(nm=>{
+    if(otherList.length){
+      otherList.forEach(item=>{
         const chip=document.createElement('div');
-        chip.style.cssText='display:inline-flex;align-items:center;padding:3px 9px;border-radius:10px;font-size:.73rem;font-weight:700;background:var(--vac-bg);color:var(--vac)';
-        chip.textContent=nm;
+        chip.style.cssText='display:inline-flex;align-items:center;padding:3px 9px;border-radius:10px;font-size:.73rem;font-weight:700;background:var(--vac-bg);color:var(--vac);cursor:pointer';
+        chip.textContent=item.n;
+        if(item.t){
+          chip.onclick=()=>showToast(`${item.n} · ${item.t}`);
+        }
         row.appendChild(chip);
       });
     }else{
