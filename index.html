@@ -347,6 +347,14 @@ body.light .cal-stab.on{background:#fff;color:var(--tx);box-shadow:0 2px 6px rgb
 .wdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
 .wname{font-size:.78rem;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsub{font-size:.53rem;font-weight:700;flex-shrink:0}
+.tcal-hdr-row{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:nowrap}
+.tcal-day-pills{display:inline-flex;align-items:center;gap:2px;background:var(--bg3);border:1px solid var(--bd);padding:2px;border-radius:999px;flex-shrink:0}
+.tcal-dpill{background:transparent;border:none;color:var(--tx3);font-family:inherit;font-size:.63rem;font-weight:800;padding:3px 6.5px;border-radius:999px;cursor:pointer;line-height:1.1;white-space:nowrap}
+.tcal-dpill.on{background:var(--bg2);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+body.light .tcal-dpill.on{background:#fff;color:var(--tx);box-shadow:0 1px 4px rgba(15,23,42,.1)}
+.tcal-fetch-pill{margin-left:auto;background:var(--a-bg);color:var(--a);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:3.5px 9px;font-family:inherit;font-size:.64rem;font-weight:800;line-height:1.1;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.tcal-fetch-pill:active{filter:brightness(.92)}
+.tcal-fetch-pill:disabled{opacity:.55;cursor:default}
 
 .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ttable{border-collapse:collapse;min-width:100%}
@@ -1347,7 +1355,15 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
   </div>
   <div id="tcal-body" style="display:none">
     <div class="card">
-      <div class="stitle" id="today-lbl">오늘의 근무자</div>
+      <div class="tcal-hdr-row">
+        <div class="stitle" id="today-lbl" style="margin-bottom:0;white-space:nowrap;flex-shrink:0">오늘의 근무자</div>
+        <div class="tcal-day-pills" id="tcal-day-pills">
+          <button type="button" class="tcal-dpill" data-off="-1" onclick="setTcalDayOffset(-1)">전일</button>
+          <button type="button" class="tcal-dpill on" data-off="0" onclick="setTcalDayOffset(0)">오늘</button>
+          <button type="button" class="tcal-dpill" data-off="1" onclick="setTcalDayOffset(1)">후일</button>
+        </div>
+        <button type="button" id="btn-fetch-dept-leave" class="tcal-fetch-pill" onclick="fetchDeptLeavesFromPortal()">불러오기</button>
+      </div>
       <div id="today-workers"></div>
     </div>
     <div class="card" style="padding:12px">
@@ -3244,7 +3260,7 @@ async function doLogin(){
       S.myId=myId; S.myColor=color;
     }
     S.ov={};S.events={};S.vacTotal=0;S.topId='';S.topName='';S.topColor='';S.divId='';S.divName='';S.favMeals=[];S.hateMeals=[];
-    _prefCacheUid=null;_hiddenEvCacheUid=null;_lastSyncedWidgetJson='';
+    _prefCacheUid=null;_hiddenEvCacheUid=null;_deptLeaveCache=null;_deptLeaveCacheUid='';_lastSyncedWidgetJson='';
     S.myName=name; S.isAdmin=(name===ADMIN_NAME); await loadProfile();
     ls.s('sess',{name,id:S.myId,color:S.myColor});
     document.getElementById('lbtn').textContent='로그인 / 가입';
@@ -4517,6 +4533,122 @@ async function toggleJoin(){
   }
 }
 
+let _tcalDayOffset=0;
+let _deptLeaveCache=null;
+let _deptLeaveCacheUid='';
+
+function _deptLeaveStoreKey(){return 'dept_leave_cache_v1_'+(S.myId||'local');}
+function _getDeptLeaveStore(){
+  const uidKey=S.myId||'local';
+  if(_deptLeaveCache&&_deptLeaveCacheUid===uidKey)return _deptLeaveCache;
+  _deptLeaveCacheUid=uidKey;
+  const saved=ls.g(_deptLeaveStoreKey());
+  _deptLeaveCache=(saved&&typeof saved==='object'&&saved.leaves)?saved:{rangeStart:'',rangeEnd:'',leaves:{},updatedAt:0};
+  return _deptLeaveCache;
+}
+function _getDeptLeaveNamesForDate(dateKey){
+  const store=_getDeptLeaveStore();
+  const list=store.leaves?.[dateKey];
+  return Array.isArray(list)?list:[];
+}
+function _isDeptLeaveDateLoaded(dateKey){
+  const store=_getDeptLeaveStore();
+  if(!store.updatedAt)return false;
+  if(Array.isArray(store.leaves?.[dateKey]))return true;
+  if(store.rangeStart&&store.rangeEnd&&dateKey>=store.rangeStart&&dateKey<=store.rangeEnd)return true;
+  return false;
+}
+function _getTcalTargetDate(){
+  const dt=new Date();
+  dt.setHours(0,0,0,0);
+  dt.setDate(dt.getDate()+_tcalDayOffset);
+  return dt;
+}
+function _updateTcalDayHeader(){
+  const dt=_getTcalTargetDate();
+  const lbl=document.getElementById('today-lbl');
+  if(lbl){
+    lbl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${['일','월','화','수','목','금','토'][dt.getDay()]}) 근무자`;
+  }
+  document.querySelectorAll('#tcal-day-pills .tcal-dpill').forEach(btn=>{
+    const off=parseInt(btn.getAttribute('data-off')||'0',10);
+    btn.classList.toggle('on',off===_tcalDayOffset);
+  });
+}
+function setTcalDayOffset(offset){
+  _tcalDayOffset=offset;
+  _updateTcalDayHeader();
+  if(window._tcalDivsSnap){
+    renderTodayWorkers(window._tcalDivsSnap);
+  }
+}
+function _setDeptLeaveBtnLoading(loading){
+  const btn=document.getElementById('btn-fetch-dept-leave');
+  if(!btn)return;
+  btn.disabled=!!loading;
+  btn.textContent=loading?'불러오는 중...':'불러오기';
+}
+function fetchDeptLeavesFromPortal(){
+  const targetKey=dkey(_getTcalTargetDate());
+  const br=(window.AndroidDeptLeave&&typeof window.AndroidDeptLeave.fetchDeptLeaves==='function')?window.AndroidDeptLeave:null;
+  if(!br){
+    showToast('안드로이드 앱에서만 그룹웨어 연차자를 불러올 수 있습니다');
+    return;
+  }
+  const leaveBr=getLeaveBridge();
+  if(leaveBr&&typeof leaveBr.hasLeaveAccount==='function'&&!leaveBr.hasLeaveAccount()){
+    showToast('설정에서 포털 아이디·비밀번호를 먼저 저장해주세요');
+    goTab('settings');
+    setTimeout(()=>document.getElementById('vac-acct-card')?.scrollIntoView({behavior:'smooth',block:'center'}),160);
+    return;
+  }
+  _setDeptLeaveBtnLoading(true);
+  try{
+    br.fetchDeptLeaves(targetKey);
+  }catch(e){
+    _setDeptLeaveBtnLoading(false);
+    showToast('부서 연차자 조회를 실행할 수 없습니다');
+  }
+}
+window.onDeptLeaveFetchState=function(loading,err){
+  _setDeptLeaveBtnLoading(!!loading);
+  if(err==='NO_ACCOUNT'){
+    goTab('settings');
+    setTimeout(()=>document.getElementById('vac-acct-card')?.scrollIntoView({behavior:'smooth',block:'center'}),160);
+  }
+};
+window.onDeptLeavesFetched=function(jsonStr){
+  _setDeptLeaveBtnLoading(false);
+  try{
+    const parsed=typeof jsonStr==='string'?JSON.parse(jsonStr):jsonStr;
+    if(!parsed||typeof parsed!=='object')return;
+    const store=_getDeptLeaveStore();
+    const incoming=(parsed.leaves&&typeof parsed.leaves==='object')?parsed.leaves:{};
+    if(parsed.rangeStart&&parsed.rangeEnd){
+      for(const k of Object.keys(store.leaves)){
+        if(k>=parsed.rangeStart&&k<=parsed.rangeEnd)delete store.leaves[k];
+      }
+      store.rangeStart=parsed.rangeStart;
+      store.rangeEnd=parsed.rangeEnd;
+    }
+    for(const [k,names] of Object.entries(incoming)){
+      if(Array.isArray(names)&&names.length){
+        store.leaves[k]=names.map(n=>String(n||'').trim()).filter(Boolean);
+      }
+    }
+    store.updatedAt=Date.now();
+    ls.s(_deptLeaveStoreKey(),store);
+    if(window._tcalDivsSnap){
+      renderTodayWorkers(window._tcalDivsSnap);
+    }
+    const curKey=dkey(_getTcalTargetDate());
+    const cnt=_getDeptLeaveNamesForDate(curKey).length;
+    showToast(cnt>0?`연차자 ${cnt}명 명단을 불러왔습니다`:'해당 날짜에 등록된 부서 연차자가 없습니다');
+  }catch(e){
+    showToast('연차자 데이터 처리 중 오류가 발생했습니다');
+  }
+};
+
 function renderTeamCal(){
   const{tyr,tmo}=S;
   document.getElementById('tcal-sub').textContent=`${tyr}년 ${tmo+1}월`;
@@ -4526,8 +4658,7 @@ function renderTeamCal(){
   const topTabs=document.getElementById('top-tabs');topTabs.innerHTML='';
   const btn=document.createElement('button');btn.className='dtab on';btn.textContent=S.topName||'내 팀';topTabs.appendChild(btn);
   document.getElementById('month-table-sub').textContent=`${S.topName||''} · ${S.divName||''}`;
-  const today=new Date();
-  document.getElementById('today-lbl').textContent=`${today.getMonth()+1}월 ${today.getDate()}일 (${['일','월','화','수','목','금','토'][today.getDay()]}) 근무자`;
+  _updateTcalDayHeader();
   if(tcalUnsub){tcalUnsub();tcalUnsub=null;}
   if(window._tcalDivsSnap){
     renderTodayWorkers(window._tcalDivsSnap);
@@ -4543,22 +4674,37 @@ function renderTeamCal(){
 }
 
 function renderTodayWorkers(divs){
-  const today=new Date();today.setHours(0,0,0,0);
+  const targetDate=_getTcalTargetDate();
+  const targetKey=dkey(targetDate);
+  _updateTcalDayHeader();
   const topId=S.topId;
-  const day=[],night=[],other=[];
+  const day=[],night=[],otherNames=[],seenLeaveNames=new Set();
   Object.entries(divs||{}).forEach(([divId,div])=>{
     if(!div) return;
     if(div.pattern)S.patCache[`${topId}_${divId}`]=div.pattern;
     Object.entries(div.members||{}).forEach(([uid,m])=>{
-      const sh=getMemberShift(today,m.ov||{},topId,divId);
+      const sh=getMemberShift(targetDate,m.ov||{},topId,divId);
       const w={name:m.name||'?',color:m.color||'#999',isMe:uid===S.myId,sh,divName:div.name||''};
       if(sh==='dr'||sh==='ds')day.push(w);
       else if(sh==='nr'||sh==='ns')night.push(w);
-      else if(sh==='vc')other.push(w);
+      else if(sh==='vc'){
+        const cleanNm=String(m.name||'').trim();
+        if(cleanNm&&!seenLeaveNames.has(cleanNm)){
+          seenLeaveNames.add(cleanNm);
+          otherNames.push(cleanNm);
+        }
+      }
     });
   });
+  _getDeptLeaveNamesForDate(targetKey).forEach(nm=>{
+    const cleanNm=String(nm||'').trim();
+    if(cleanNm&&!seenLeaveNames.has(cleanNm)){
+      seenLeaveNames.add(cleanNm);
+      otherNames.push(cleanNm);
+    }
+  });
   const box=document.getElementById('today-workers');box.innerHTML='';
-  if(!day.length&&!night.length&&!other.length){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
+  if(!day.length&&!night.length&&!otherNames.length){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
   const grid=document.createElement('div');
   grid.className='workers-grid';
   function makeCol(list,icon,label,clr,bg,subClr){
@@ -4577,14 +4723,24 @@ function renderTodayWorkers(divs){
   grid.appendChild(makeCol(day,'','주간','var(--a)','var(--a-bg)','var(--as)'));
   grid.appendChild(makeCol(night,'','야간','var(--n)','var(--n-bg)','var(--ns)'));
   box.appendChild(grid);
-  if(other.length){
+  if(otherNames.length||_isDeptLeaveDateLoaded(targetKey)){
     const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid var(--bd)';
-    const lbl=document.createElement('div');lbl.style.cssText='width:100%;font-size:.65rem;color:var(--tx3);font-weight:700;margin-bottom:3px';lbl.textContent='연차자';row.appendChild(lbl);
-    other.forEach(w=>{
-      const chip=document.createElement('div');
-      chip.style.cssText='display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:10px;font-size:.72rem;font-weight:700;background:var(--vac-bg);color:var(--vac)';
-      chip.textContent=(isDayWorkFri(today,w.divName)?`${w.name}(반차)`:w.name);row.appendChild(chip);
-    });
+    const lbl=document.createElement('div');lbl.style.cssText='width:100%;font-size:.65rem;color:var(--tx3);font-weight:700;margin-bottom:3px';
+    lbl.textContent=otherNames.length?`연차자 (${otherNames.length}명)`:'연차자';
+    row.appendChild(lbl);
+    if(otherNames.length){
+      otherNames.forEach(nm=>{
+        const chip=document.createElement('div');
+        chip.style.cssText='display:inline-flex;align-items:center;padding:3px 9px;border-radius:10px;font-size:.73rem;font-weight:700;background:var(--vac-bg);color:var(--vac)';
+        chip.textContent=nm;
+        row.appendChild(chip);
+      });
+    }else{
+      const empty=document.createElement('div');
+      empty.style.cssText='font-size:.72rem;color:var(--tx3);padding:2px 0';
+      empty.textContent='없음';
+      row.appendChild(empty);
+    }
     box.appendChild(row);
   }
 }
