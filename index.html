@@ -506,13 +506,28 @@ body.light .tcal-dpill.on{background:#fff;color:var(--tx);box-shadow:0 1px 4px r
 .vac-toast.sh{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
 .vac-toast-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .vac-toast-msg{font-size:.82rem;font-weight:800;color:var(--tx);min-width:0}
-.vac-toast-close{background:transparent;color:var(--tx3);border:none;font-size:.92rem;font-weight:800;padding:2px 6px;cursor:pointer;line-height:1}
+.vac-toast-close{background:transparent;color:var(--tx3);border:none;font-size:1.18rem;font-weight:800;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;line-height:1;flex-shrink:0}
+.vac-toast-close:active{background:var(--bg3)}
 .vac-toast-types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .vac-type-btn{background:var(--bg3);color:var(--tx2);border:1px solid var(--bd);border-radius:9px;padding:6px 4px;font-size:.72rem;font-weight:700;cursor:pointer}
 .vac-type-btn.on{background:var(--vac-bg);color:var(--vac);border-color:var(--vac);font-weight:800}
-.vac-toast-row{display:flex;align-items:center;gap:7px}
-.vac-toast-row input{flex:1;padding:8px 10px;font-size:.8rem;font-weight:700;border-radius:10px}
-.vac-toast-go{background:#059669;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:.78rem;font-weight:800;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.vac-toast-row{display:flex;align-items:center;gap:7px;position:relative}
+.vac-toast-lbl{font-size:.74rem;font-weight:800;color:var(--tx2);white-space:nowrap;flex-shrink:0}
+.vac-toast-shift-pill{display:inline-flex;align-items:center;padding:2px 6px;border-radius:6px;background:var(--bg3);color:var(--a);font-size:.7rem;font-weight:800;cursor:pointer;margin-right:2px}
+.vac-toast-shift-pill.night{color:#7c3aed}
+.vac-toast-row input{flex:1;min-width:0;padding:8px 10px;font-size:.8rem;font-weight:700;border-radius:10px}
+.vac-toast-sub-wrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.vac-toast-sub-wrap input{width:100%;padding-right:28px}
+.vac-sub-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--tx3);font-size:.78rem;font-weight:800;padding:2px 5px;cursor:pointer;display:none;line-height:1}
+.vac-sub-clear.sh{display:block}
+.vac-sub-ac{position:absolute;left:0;right:0;bottom:calc(100% + 6px);max-height:184px;overflow-y:auto;background:var(--bg2);border:1.5px solid var(--vac);border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:320;display:none;flex-direction:column;padding:4px}
+.vac-sub-ac.sh{display:flex}
+.vac-sub-ac-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;cursor:pointer;text-align:left;background:transparent;border:none;width:100%;color:var(--tx)}
+.vac-sub-ac-item:hover,.vac-sub-ac-item:active{background:var(--bg3)}
+.vac-sub-ac-name{font-size:.8rem;font-weight:800;color:var(--tx)}
+.vac-sub-ac-meta{font-size:.72rem;font-weight:700;color:var(--tx3);white-space:nowrap}
+.vac-sub-ac-empty{padding:9px;text-align:center;font-size:.74rem;color:var(--tx3)}
+.vac-toast-go{background:#059669;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:.8rem;font-weight:800;white-space:nowrap;cursor:pointer;width:100%}
 .vac-toast-go:active{filter:brightness(.92)}
 .sp{width:17px;height:17px;border:2px solid var(--bd2);border-top-color:var(--a);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -2918,18 +2933,26 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
 <div id="vac-apply-toast" class="vac-toast" role="dialog" aria-live="polite">
   <div class="vac-toast-top">
     <div class="vac-toast-msg" id="vac-apply-msg">연차 신청을 진행할까요?</div>
-    <button type="button" class="vac-toast-close" aria-label="닫기" onclick="hideVacApplyToast()">✕</button>
+    <button type="button" class="vac-toast-close" aria-label="닫기" onclick="cancelVacApplyToast()">✕</button>
   </div>
   <div class="vac-toast-types" id="vac-apply-types">
     <button type="button" class="vac-type-btn on" data-type="연차" onclick="pickVacApplyType('연차')">연차</button>
     <button type="button" class="vac-type-btn" data-type="오전반차" onclick="pickVacApplyType('오전반차')">오전반차</button>
     <button type="button" class="vac-type-btn" data-type="오후반차" onclick="pickVacApplyType('오후반차')">오후반차</button>
   </div>
-  <div class="vac-toast-row">
-    <label for="vac-apply-reason" class="sr-only">연차 사유</label>
+  <div class="vac-toast-row" id="vac-reason-row">
+    <label for="vac-apply-reason" class="vac-toast-lbl">사유 :</label>
     <input type="text" id="vac-apply-reason" aria-label="연차 사유" title="연차 사유" value="개인사유" placeholder="사유 입력 (기본: 개인사유)" maxlength="40" autocomplete="off">
-    <button type="button" class="vac-toast-go" onclick="submitVacApplyFromToast()">신청하기</button>
   </div>
+  <div class="vac-toast-row">
+    <label for="vac-apply-sub" class="vac-toast-lbl" id="vac-sub-label">근무자 :</label>
+    <div class="vac-toast-sub-wrap">
+      <input type="text" id="vac-apply-sub" aria-label="대근 근무자" title="대근 근무자" placeholder="이름·사번 검색 (선택)" maxlength="30" autocomplete="off">
+      <button type="button" class="vac-sub-clear" id="vac-sub-clear" aria-label="근무자 지우기" onclick="clearVacSubWorker()">✕</button>
+      <div class="vac-sub-ac" id="vac-sub-ac" role="listbox"></div>
+    </div>
+  </div>
+  <button type="button" class="vac-toast-go" onclick="submitVacApplyFromToast()">신청하기</button>
 </div>
 
 <script>
@@ -4500,9 +4523,12 @@ async function saveDaySheet(){
     if(!S.ov[k].shift&&!S.ov[k].memo)delete S.ov[k];
   }
   const changedToVac=(sh==='vc'&&prevSh!=='vc');
+  const changedToSub=((sh==='ds'||sh==='ns')&&prevSh!==sh);
   const defLeaveType=isDayWorkFri(targetDate)?'오전반차':'연차';
   _daySheetOrigOv=undefined;editDate=null;_salStatsMemoKey='';cs('day-sov');refreshCal();if(document.getElementById('page-dg')?.classList.contains('on'))renderDgCal();updateVacSum();
-  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}else{showToast('저장되었습니다');}
+  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}
+  else if(changedToSub){showOvertimeApplyToast(k,sh,prevShiftSnap);}
+  else{showToast('저장되었습니다');}
   await saveProfile();
 }
 
@@ -6816,9 +6842,12 @@ async function saveDgMyShift(){
     }
   }
   const changedToVac=(sh==='vc'&&prevSh!=='vc');
+  const changedToSub=((sh==='ds'||sh==='ns')&&prevSh!==sh);
   const defLeaveType=isDayWorkFri(targetDate)?'오전반차':'연차';
   _salStatsMemoKey='';cs('dg-sov');renderDgCal();refreshCal();updateVacSum();
-  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}else{showToast('저장되었습니다');}
+  if(changedToVac){showVacApplyToast(k,defLeaveType,prevShiftSnap);}
+  else if(changedToSub){showOvertimeApplyToast(k,sh,prevShiftSnap);}
+  else{showToast('저장되었습니다');}
   await saveProfile();
 }
 
@@ -9965,9 +9994,9 @@ function _captureShiftSnapshot(dateKey){
     fromMyRecruit:!!cur.fromMyRecruit
   };
 }
-function _saveVacRollbackPending(dateKey,prevShiftSnap){
+function _saveVacRollbackPending(dateKey,prevShiftSnap,mode){
   if(!dateKey||!prevShiftSnap)return;
-  _vacRollbackPending={dateKey,prevShiftSnap,createdAt:Date.now()};
+  _vacRollbackPending={dateKey,prevShiftSnap,mode:mode||'leave',createdAt:Date.now()};
   ls.s(_vacRollbackKey(),_vacRollbackPending);
 }
 function _loadVacRollbackPending(){
@@ -9983,9 +10012,11 @@ function _clearVacRollbackPending(){
   _vacRollbackPending=null;
   ls.d(_vacRollbackKey());
 }
-async function _restoreShiftSnapshot(dateKey,snap){
+async function _restoreShiftSnapshot(dateKey,snap,mode){
   if(!dateKey||!snap)return false;
-  if(S.ov?.[dateKey]?.shift!=='vc')return false;
+  const curSh=S.ov?.[dateKey]?.shift;
+  const ok=(mode==='overtime')?(curSh==='ds'||curSh==='ns'):(mode==='leave'?(curSh==='vc'):(curSh==='vc'||curSh==='ds'||curSh==='ns'));
+  if(!ok)return false;
   if(snap.hasShift&&snap.shift){
     if(!S.ov[dateKey])S.ov[dateKey]={};
     S.ov[dateKey].shift=snap.shift;
@@ -10029,10 +10060,10 @@ async function _applyLeaveResultNow(dateKey,submitted){
     if(pending&&pending.dateKey===dateKey){
       _clearVacRollbackPending();
       if(submitted){
-        showToast('휴가 결재 상신이 완료되었습니다');
+        showToast(pending.mode==='overtime'?'초과근무 결재 상신이 완료되었습니다':'휴가 결재 상신이 완료되었습니다');
         return;
       }
-      const reverted=await _restoreShiftSnapshot(dateKey,pending.prevShiftSnap);
+      const reverted=await _restoreShiftSnapshot(dateKey,pending.prevShiftSnap,pending.mode);
       if(reverted){
         showToast('결재를 올리지 않아 바꾸기 전 근무로 유지되었습니다');
       }
@@ -10181,9 +10212,178 @@ async function clearVacAccountSettings(){
   }
 }
 
+const ORG_EMP_CACHE_KEY='sc_org_emp_cache_v1';
+let _orgEmpFetching=false;
+let _orgEmpRefreshedThisToast=false;
+let _orgEmpLastFetchAt=0;
+
+function _getOrgEmpList(){
+  const saved=ls.g(ORG_EMP_CACHE_KEY);
+  if(saved&&Array.isArray(saved.list)&&saved.list.length)return saved.list;
+  return [];
+}
+
+function _requestOrgEmpRefresh(force){
+  const now=Date.now();
+  if(_orgEmpFetching)return false;
+  if(!force&&(now-_orgEmpLastFetchAt<15000))return false;
+  const br=(window.AndroidBridge&&typeof window.AndroidBridge.fetchOrgEmpList==='function')
+    ?window.AndroidBridge
+    :((window.AndroidDeptLeave&&typeof window.AndroidDeptLeave.fetchOrgEmpList==='function')?window.AndroidDeptLeave:null);
+  if(!br)return false;
+  const leaveBr=getLeaveBridge();
+  if(leaveBr&&typeof leaveBr.hasLeaveAccount==='function'&&!leaveBr.hasLeaveAccount())return false;
+  _orgEmpFetching=true;
+  _orgEmpLastFetchAt=now;
+  try{
+    br.fetchOrgEmpList();
+    return true;
+  }catch(e){
+    _orgEmpFetching=false;
+    return false;
+  }
+}
+
+window.onOrgEmpListFetchState=function(loading){
+  _orgEmpFetching=!!loading;
+  const subEl=document.getElementById('vac-apply-sub');
+  if(!_orgEmpFetching&&subEl&&subEl.value.trim()){
+    _renderVacSubAc(subEl.value,true);
+  }
+};
+
+window.onOrgEmpListFetched=function(jsonStr){
+  _orgEmpFetching=false;
+  try{
+    const parsed=typeof jsonStr==='string'?JSON.parse(jsonStr):jsonStr;
+    const arr=Array.isArray(parsed)?parsed:(Array.isArray(parsed?.list)?parsed.list:[]);
+    const clean=arr.map(x=>({
+      n:String(x?.n||x?.name||'').trim(),
+      r:String(x?.r||x?.rank||'').trim(),
+      id:String(x?.id||x?.empId||'').trim()
+    })).filter(x=>x.n&&x.id);
+    // 갱신 시 기존 데이터 삭제 후 새 명단으로 교체
+    ls.d(ORG_EMP_CACHE_KEY);
+    if(clean.length){
+      ls.s(ORG_EMP_CACHE_KEY,{list:clean,updatedAt:Date.now()});
+    }
+    const subEl=document.getElementById('vac-apply-sub');
+    if(subEl&&subEl.value.trim()){
+      _renderVacSubAc(subEl.value,true);
+    }
+  }catch(e){}
+};
+
+function _resolveVacShiftLabel(dateKey,prevShiftSnap){
+  const sh=prevShiftSnap?.shift||(dateKey?getBaseShift(parseDateKey(dateKey)):'');
+  if(sh==='dr'||sh==='ds')return '주간';
+  if(sh==='nr'||sh==='ns')return '야간';
+  return '주간';
+}
+
+function _updateVacSubLabel(){
+  const lbl=document.getElementById('vac-sub-label');
+  if(!lbl||!_vacApplyPending.dateKey)return;
+  const dt=parseDateKey(_vacApplyPending.dateKey);
+  if(!dt)return;
+  const shTxt=_vacApplyPending.shiftLabel||'주간';
+  const isNight=shTxt==='야간';
+  const roleTxt=(_vacApplyPending.mode==='overtime')?'휴가자':'근무자';
+  lbl.innerHTML=`${dt.getMonth()+1}/${dt.getDate()} <span class="vac-toast-shift-pill${isNight?' night':''}" onclick="toggleVacApplyShift(event)" title="눌러서 주간/야간 전환">${shTxt}</span> ${roleTxt} :`;
+}
+
+function toggleVacApplyShift(ev){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
+  const nextShift=(_vacApplyPending.shiftLabel==='야간')?'주간':'야간';
+  if(_vacApplyPending.mode==='overtime'){
+    pickVacApplyType(nextShift==='야간'?'대근근무(N/S)':'대근근무(D/S)');
+    clearTimeout(_vacApplyTimer);
+    return;
+  }
+  _vacApplyPending.shiftLabel=nextShift;
+  _updateVacSubLabel();
+  clearTimeout(_vacApplyTimer);
+}
+
+function _renderVacSubAc(query,skipAutoRefresh){
+  const box=document.getElementById('vac-sub-ac');
+  if(!box)return;
+  const q=String(query||'').trim().toLowerCase();
+  if(!q){box.classList.remove('sh');box.innerHTML='';return;}
+  const allList=_getOrgEmpList();
+  const list=allList.filter(emp=>
+    emp.n.toLowerCase().includes(q)||
+    emp.r.toLowerCase().includes(q)||
+    emp.id.toLowerCase().includes(q)
+  ).slice(0,12);
+  if(!list.length){
+    if(!skipAutoRefresh&&!_orgEmpRefreshedThisToast&&q.length>=2){
+      _orgEmpRefreshedThisToast=true;
+      if(_requestOrgEmpRefresh(true)){
+        box.innerHTML='<div class="vac-sub-ac-empty">명단 갱신 중...</div>';
+        box.classList.add('sh');
+        return;
+      }
+    }
+    box.innerHTML=_orgEmpFetching
+      ?'<div class="vac-sub-ac-empty">명단 갱신 중...</div>'
+      :'<div class="vac-sub-ac-empty">일치하는 사원이 없습니다</div>';
+    box.classList.add('sh');
+    return;
+  }
+  box.innerHTML='';
+  list.forEach(emp=>{
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='vac-sub-ac-item';
+    btn.innerHTML=`<span class="vac-sub-ac-name">${escHtml(emp.n)}</span><span class="vac-sub-ac-meta">${escHtml(emp.r)} · ${escHtml(emp.id)}</span>`;
+    btn.addEventListener('mousedown',e=>{e.preventDefault();selectVacSubWorker(emp);});
+    btn.addEventListener('click',()=>selectVacSubWorker(emp));
+    box.appendChild(btn);
+  });
+  box.classList.add('sh');
+}
+
+function selectVacSubWorker(emp){
+  if(!emp)return;
+  _vacApplyPending.subWorker={n:emp.n,r:emp.r,id:emp.id};
+  const inp=document.getElementById('vac-apply-sub');
+  const clr=document.getElementById('vac-sub-clear');
+  const box=document.getElementById('vac-sub-ac');
+  if(inp)inp.value=`${emp.n} (${emp.r} · ${emp.id})`;
+  if(clr)clr.classList.add('sh');
+  if(box){box.classList.remove('sh');box.innerHTML='';}
+  clearTimeout(_vacApplyTimer);
+}
+
+function clearVacSubWorker(){
+  _vacApplyPending.subWorker=null;
+  const inp=document.getElementById('vac-apply-sub');
+  const clr=document.getElementById('vac-sub-clear');
+  const box=document.getElementById('vac-sub-ac');
+  if(inp){inp.value='';inp.focus();}
+  if(clr)clr.classList.remove('sh');
+  if(box){box.classList.remove('sh');box.innerHTML='';}
+  clearTimeout(_vacApplyTimer);
+}
+
 function _resetVacApplyTimer(){
   clearTimeout(_vacApplyTimer);
-  _vacApplyTimer=setTimeout(hideVacApplyToast,7000);
+  const rInp=document.getElementById('vac-apply-reason');
+  const sInp=document.getElementById('vac-apply-sub');
+  const acOpen=document.getElementById('vac-sub-ac')?.classList.contains('sh');
+  if(document.activeElement===rInp||document.activeElement===sInp||acOpen||_vacApplyPending?.subWorker)return;
+  _vacApplyTimer=setTimeout(hideVacApplyToast,9000);
+}
+
+function _renderVacApplyTypeButtons(mode){
+  const wrap=document.getElementById('vac-apply-types');
+  if(!wrap)return;
+  const types=(mode==='overtime')
+    ?[{v:'대근근무(D/S)',l:'대근근무(D/S)'},{v:'대근근무(N/S)',l:'대근근무(N/S)'}]
+    :[{v:'연차',l:'연차'},{v:'오전반차',l:'오전반차'},{v:'오후반차',l:'오후반차'}];
+  wrap.style.gridTemplateColumns=`repeat(${types.length},1fr)`;
+  wrap.innerHTML=types.map(t=>`<button type="button" class="vac-type-btn" data-type="${t.v}" onclick="pickVacApplyType('${t.v}')">${t.l}</button>`).join('');
 }
 
 function _updateVacApplyMsg(){
@@ -10192,79 +10392,227 @@ function _updateVacApplyMsg(){
   const dt=parseDateKey(_vacApplyPending.dateKey);
   if(!dt)return;
   const dow=['일','월','화','수','목','금','토'][dt.getDay()];
-  msgEl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${dow}) ${_vacApplyPending.leaveType} 신청할까요?`;
+  if(_vacApplyPending.mode==='overtime'){
+    msgEl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${dow}) ${_vacApplyPending.leaveType} 신청할까요?`;
+  }else{
+    msgEl.textContent=`${dt.getMonth()+1}월 ${dt.getDate()}일 (${dow}) ${_vacApplyPending.leaveType} 신청할까요?`;
+  }
 }
 
 function pickVacApplyType(type){
-  _vacApplyPending.leaveType=type||'연차';
+  _vacApplyPending.leaveType=type||(_vacApplyPending.mode==='overtime'?'대근근무(D/S)':'연차');
+  if(_vacApplyPending.mode==='overtime'){
+    _vacApplyPending.shiftLabel=(_vacApplyPending.leaveType==='대근근무(N/S)')?'야간':'주간';
+    _updateVacSubLabel();
+  }
   document.querySelectorAll('#vac-apply-types .vac-type-btn').forEach(btn=>{
     btn.classList.toggle('on',btn.dataset.type===_vacApplyPending.leaveType);
   });
   _updateVacApplyMsg();
-  const reasonEl=document.getElementById('vac-apply-reason');
-  if(document.activeElement!==reasonEl)_resetVacApplyTimer();
+  _resetVacApplyTimer();
 }
 
 function showVacApplyToast(dateKey,defaultType,prevShiftSnap){
   const el=document.getElementById('vac-apply-toast');
+  const reasonRow=document.getElementById('vac-reason-row');
   const reasonEl=document.getElementById('vac-apply-reason');
+  const subEl=document.getElementById('vac-apply-sub');
+  const clrEl=document.getElementById('vac-sub-clear');
+  const acEl=document.getElementById('vac-sub-ac');
   if(!el)return;
-  _vacApplyPending={dateKey,leaveType:defaultType||'연차',prevShiftSnap:prevShiftSnap||null};
+  _vacApplyPending={
+    mode:'leave',
+    dateKey,
+    leaveType:defaultType||'연차',
+    prevShiftSnap:prevShiftSnap||null,
+    shiftLabel:_resolveVacShiftLabel(dateKey,prevShiftSnap),
+    subWorker:null
+  };
+  _renderVacApplyTypeButtons('leave');
+  if(reasonRow)reasonRow.style.display='';
   if(reasonEl)reasonEl.value='개인사유';
+  if(subEl){subEl.value='';subEl.placeholder='이름·사번 검색 (선택)';}
+  if(clrEl)clrEl.classList.remove('sh');
+  if(acEl){acEl.classList.remove('sh');acEl.innerHTML='';}
+  _updateVacSubLabel();
   pickVacApplyType(_vacApplyPending.leaveType);
   const plainT=document.getElementById('toast');
   if(plainT){plainT.classList.remove('sh');clearTimeout(toastT);}
   el.classList.add('sh');
+  _orgEmpRefreshedThisToast=false;
+  if(!_getOrgEmpList().length){
+    _orgEmpRefreshedThisToast=true;
+    _requestOrgEmpRefresh(false);
+  }
+  _resetVacApplyTimer();
+}
+
+function showOvertimeApplyToast(dateKey,shiftCode,prevShiftSnap){
+  const el=document.getElementById('vac-apply-toast');
+  const reasonRow=document.getElementById('vac-reason-row');
+  const subEl=document.getElementById('vac-apply-sub');
+  const clrEl=document.getElementById('vac-sub-clear');
+  const acEl=document.getElementById('vac-sub-ac');
+  if(!el)return;
+  const isNight=(shiftCode==='ns');
+  _vacApplyPending={
+    mode:'overtime',
+    dateKey,
+    leaveType:isNight?'대근근무(N/S)':'대근근무(D/S)',
+    prevShiftSnap:prevShiftSnap||null,
+    shiftLabel:isNight?'야간':'주간',
+    subWorker:null
+  };
+  _renderVacApplyTypeButtons('overtime');
+  if(reasonRow)reasonRow.style.display='none';
+  if(subEl){subEl.value='';subEl.placeholder='휴가자 이름·사번 검색';}
+  if(clrEl)clrEl.classList.remove('sh');
+  if(acEl){acEl.classList.remove('sh');acEl.innerHTML='';}
+  _updateVacSubLabel();
+  pickVacApplyType(_vacApplyPending.leaveType);
+  const plainT=document.getElementById('toast');
+  if(plainT){plainT.classList.remove('sh');clearTimeout(toastT);}
+  el.classList.add('sh');
+  _orgEmpRefreshedThisToast=false;
+  if(!_getOrgEmpList().length){
+    _orgEmpRefreshedThisToast=true;
+    _requestOrgEmpRefresh(false);
+  }
   _resetVacApplyTimer();
 }
 
 function hideVacApplyToast(){
   clearTimeout(_vacApplyTimer);
   _vacApplyTimer=null;
+  const acEl=document.getElementById('vac-sub-ac');
+  if(acEl){acEl.classList.remove('sh');acEl.innerHTML='';}
   document.getElementById('vac-apply-toast')?.classList.remove('sh');
 }
 
-async function submitVacApplyFromToast(){
+async function cancelVacApplyToast(){
+  const mode=_vacApplyPending.mode||'leave';
   const dateKey=_vacApplyPending.dateKey;
-  const leaveType=_vacApplyPending.leaveType||'연차';
   const prevShiftSnap=_vacApplyPending.prevShiftSnap;
-  const reason=(document.getElementById('vac-apply-reason')?.value||'').trim()||'개인사유';
+  hideVacApplyToast();
+  if(dateKey&&prevShiftSnap){
+    await _restoreShiftSnapshot(dateKey,prevShiftSnap,mode);
+  }
+}
+
+function _buildLeaveApplyReason(dateKey,shiftLabel,baseReason,subWorker){
+  const r=(baseReason||'').trim()||'개인사유';
+  if(!subWorker||!subWorker.n)return r;
+  const dt=parseDateKey(dateKey);
+  const mm=dt?String(dt.getMonth()+1).padStart(2,'0'):dateKey.slice(5,7);
+  const dd=dt?String(dt.getDate()).padStart(2,'0'):dateKey.slice(8,10);
+  const sh=(shiftLabel==='야간')?'야간':'주간';
+  const line2=`${mm}월/${dd}일 ${sh} - 근무자 : ${subWorker.n} , ${subWorker.id||''}`.trim();
+  return `${r}\n${line2}`;
+}
+
+function _nextDateKey(dateKey){
+  const dt=parseDateKey(dateKey);
+  if(!dt)return dateKey;
+  dt.setDate(dt.getDate()+1);
+  return dkey(dt);
+}
+
+function _buildOvertimeReason(dateKey,shiftLabel,subWorker){
+  const dt=parseDateKey(dateKey);
+  const mm=dt?String(dt.getMonth()+1).padStart(2,'0'):dateKey.slice(5,7);
+  const dd=dt?String(dt.getDate()).padStart(2,'0'):dateKey.slice(8,10);
+  const sh=(shiftLabel==='야간')?'야간':'주간';
+  if(subWorker&&subWorker.n){
+    return `${mm}월/${dd}일 ${sh} - 휴가자 : ${subWorker.n} , ${subWorker.id||''}`.trim();
+  }
+  return `${mm}월/${dd}일 ${sh} 대근`;
+}
+
+async function submitVacApplyFromToast(){
+  const mode=_vacApplyPending.mode||'leave';
+  const dateKey=_vacApplyPending.dateKey;
+  const leaveType=_vacApplyPending.leaveType||(mode==='overtime'?'대근근무(D/S)':'연차');
+  const prevShiftSnap=_vacApplyPending.prevShiftSnap;
+  const shiftLabel=_vacApplyPending.shiftLabel||'주간';
+  const subWorker=_vacApplyPending.subWorker||null;
+  const rawReason=(document.getElementById('vac-apply-reason')?.value||'').trim()||'개인사유';
   hideVacApplyToast();
   if(!dateKey)return;
   const br=getLeaveBridge();
   if(br){
     const hasAcct=(typeof br.hasLeaveAccount==='function')?!!br.hasLeaveAccount():true;
     if(!hasAcct){
-      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap);
+      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap,mode);
       showToast('설정에서 아이디·비밀번호를 먼저 저장해주세요');
       goTab('settings');
       setTimeout(()=>document.getElementById('vac-acct-card')?.scrollIntoView({behavior:'smooth',block:'center'}),160);
       return;
     }
-    if(prevShiftSnap)_saveVacRollbackPending(dateKey,prevShiftSnap);
+    if(prevShiftSnap)_saveVacRollbackPending(dateKey,prevShiftSnap,mode);
     try{
-      br.openLeaveApply(dateKey,leaveType,reason);
+      if(mode==='overtime'){
+        const endDateKey=(leaveType==='대근근무(N/S)')?_nextDateKey(dateKey):dateKey;
+        const otReason=_buildOvertimeReason(dateKey,shiftLabel,subWorker);
+        if(typeof br.openOvertimeApply==='function'){
+          br.openOvertimeApply(dateKey,endDateKey,leaveType,otReason);
+        }else{
+          throw new Error('NO_OVERTIME_BRIDGE');
+        }
+      }else{
+        const finalReason=_buildLeaveApplyReason(dateKey,shiftLabel,rawReason,subWorker);
+        br.openLeaveApply(dateKey,leaveType,finalReason);
+      }
     }catch(e){
       _clearVacRollbackPending();
-      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap);
-      showToast('연차 신청 화면을 여는 중 오류가 발생했습니다');
+      if(prevShiftSnap)await _restoreShiftSnapshot(dateKey,prevShiftSnap,mode);
+      showToast(mode==='overtime'?'초과근무 신청 화면을 여는 중 오류가 발생했습니다':'연차 신청 화면을 여는 중 오류가 발생했습니다');
     }
   }else{
-    showToast('안드로이드 앱에서만 연차 자동신청을 사용할 수 있습니다');
+    showToast('안드로이드 앱에서만 자동신청을 사용할 수 있습니다');
   }
 }
 
 (function bindVacApplyToastEvents(){
   const rInp=document.getElementById('vac-apply-reason');
-  if(!rInp)return;
-  rInp.addEventListener('focus',()=>clearTimeout(_vacApplyTimer));
-  rInp.addEventListener('input',()=>clearTimeout(_vacApplyTimer));
-  rInp.addEventListener('blur',()=>{
-    if(document.getElementById('vac-apply-toast')?.classList.contains('sh'))_resetVacApplyTimer();
-  });
-  rInp.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){e.preventDefault();submitVacApplyFromToast();}
-  });
+  const sInp=document.getElementById('vac-apply-sub');
+  const clr=document.getElementById('vac-sub-clear');
+  if(rInp){
+    rInp.addEventListener('focus',()=>clearTimeout(_vacApplyTimer));
+    rInp.addEventListener('input',()=>clearTimeout(_vacApplyTimer));
+    rInp.addEventListener('blur',()=>{
+      if(document.getElementById('vac-apply-toast')?.classList.contains('sh'))_resetVacApplyTimer();
+    });
+    rInp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();submitVacApplyFromToast();}
+    });
+  }
+  if(sInp){
+    sInp.addEventListener('focus',()=>{
+      clearTimeout(_vacApplyTimer);
+      if(!_vacApplyPending?.subWorker&&sInp.value.trim())_renderVacSubAc(sInp.value);
+    });
+    sInp.addEventListener('input',()=>{
+      clearTimeout(_vacApplyTimer);
+      _vacApplyPending.subWorker=null;
+      const v=sInp.value;
+      if(clr)clr.classList.toggle('sh',v.trim().length>0);
+      _renderVacSubAc(v);
+    });
+    sInp.addEventListener('blur',()=>{
+      setTimeout(()=>{
+        const box=document.getElementById('vac-sub-ac');
+        if(box){box.classList.remove('sh');}
+        if(document.getElementById('vac-apply-toast')?.classList.contains('sh'))_resetVacApplyTimer();
+      },180);
+    });
+    sInp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault();
+        const first=document.querySelector('#vac-sub-ac .vac-sub-ac-item');
+        if(first){first.click();}else{submitVacApplyFromToast();}
+      }
+    });
+  }
 })();
 function renderSavedAccts(){
   const box=document.getElementById('saved-accts');if(!box)return;box.innerHTML='';
