@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f4f4f6">
 <title>교대근무 달력</title>
+<script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=979"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -1424,7 +1425,7 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
       <div class="schip">
         <div class="sct" style="color:var(--vac)">연차</div>
         <div class="scb">
-          <div class="scc"><span class="scs">사용</span><span class="scn" id="s-vc" style="color:var(--vac)">0</span></div>
+          <div class="scc"><span class="scs" id="s-vc-lbl">사용</span><span class="scn" id="s-vc" style="color:var(--vac)">0</span></div>
           <span class="scsep">/</span>
           <div class="scc"><span class="scs">연차</span><span class="scn" id="s-vt" style="color:var(--tx3)">-</span></div>
         </div>
@@ -1535,7 +1536,7 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
       <div class="schip">
         <div class="sct" style="color:var(--vac)">연차</div>
         <div class="scb">
-          <div class="scc"><span class="scs">사용</span><span class="scn" id="dg-vc" style="color:var(--vac)">0</span></div>
+          <div class="scc"><span class="scs" id="dg-vc-lbl">사용</span><span class="scn" id="dg-vc" style="color:var(--vac)">0</span></div>
           <span class="scsep">/</span>
           <div class="scc"><span class="scs">연차</span><span class="scn" id="dg-vt" style="color:var(--tx3)">-</span></div>
         </div>
@@ -1869,8 +1870,15 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
         <input type="number" id="vac-inp" aria-label="연간 총 연차 일수" title="연간 총 연차 일수" min="0" max="365" placeholder="예: 15" style="font-size:1rem;font-weight:700;text-align:center" oninput="saveVac()">
       </div>
       <div style="text-align:center;min-width:70px">
-        <div style="font-size:.62rem;color:var(--tx3);margin-bottom:3px">사용/총</div>
+        <div id="vac-sum-lbl" style="font-size:.62rem;color:var(--tx3);margin-bottom:3px">사용/총</div>
         <div id="vac-sum" style="font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:700;color:var(--vac)">0/0</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">
+      <span style="font-size:.8rem;font-weight:700;color:var(--tx);white-space:nowrap">연차 표시</span>
+      <div class="fl" style="flex:0 0 192px;gap:6px">
+        <button id="btn-vac-used" class="btn sm fg pri" style="padding:6px 8px;font-size:.72rem" onclick="setVacDisplayMode('used')">사용갯수</button>
+        <button id="btn-vac-remain" class="btn sm fg" style="padding:6px 8px;font-size:.72rem" onclick="setVacDisplayMode('remain')">잔여갯수</button>
       </div>
     </div>
   </div>
@@ -3988,11 +3996,7 @@ function renderCal(){
   for(let i=Math.max(0,tot-7);i<tot;i++)cellList[i].classList.add('lr');
   grid.appendChild(frag);
   ['dr','ds','nr','ns'].forEach(k=>document.getElementById('s-'+k).textContent=stats[k]);
-  const uv=countUsedVac();
-  document.getElementById('s-vc').textContent=uv;
-  const vt=document.getElementById('s-vt');
-  vt.textContent=S.vacTotal>0?S.vacTotal:'-';
-  vt.style.color=S.vacTotal>0?'var(--vac)':'var(--tx3)';
+  updateVacChipUI();
   updateQuarterSubUI();
   const evTabBtn=document.getElementById('cal-stab-ev');
   if(evTabBtn)evTabBtn.style.display=showTeamEv?'':'none';
@@ -6768,10 +6772,7 @@ function renderDgCal(){
   for(let i=Math.max(0,tot-7);i<tot;i++)cellList[i].classList.add('lr');
   grid.appendChild(frag);
   ['dr','ds','nr','ns'].forEach(k=>document.getElementById('dg-'+k).textContent=stats[k]);
-  document.getElementById('dg-vc').textContent=countUsedVac();
-  const dgVt=document.getElementById('dg-vt');
-  dgVt.textContent=S.vacTotal>0?S.vacTotal:'-';
-  dgVt.style.color=S.vacTotal>0?'var(--vac)':'var(--tx3)';
+  updateVacChipUI();
   updateQuarterSubUI();
 }
 
@@ -9549,6 +9550,7 @@ let _prefCacheUid=null;
 let _prefWeekStart=null;
 let _prefCalStyle=null;
 let _prefShowTeamEv=null;
+let _prefVacDisplay=null;
 let _prefWidgetBg='';
 let _lastAppliedDowMode=null;
 
@@ -9562,6 +9564,8 @@ function _ensurePrefCache(){
     _prefCalStyle=(cs==='large')?'large':'default';
     const ev=ls.g('show_team_events_'+uidKey);
     _prefShowTeamEv=(ev===null||ev===undefined)?true:!!ev;
+    const vd=ls.g('vac_display_'+uidKey);
+    _prefVacDisplay=(vd==='remain')?'remain':'used';
     const wbg=ls.g('widget_bg_'+uidKey);
     _prefWidgetBg=(typeof wbg==='string'&&/^#[0-9a-fA-F]{6}$/.test(wbg))?wbg:'';
   }
@@ -9648,6 +9652,39 @@ function setShowTeamEvents(show){
   syncToWidget(true);
   showToast(next?'팀 이벤트를 표시합니다':'팀 이벤트를 숨겼습니다');
 }
+function getVacDisplayMode(){
+  _ensurePrefCache();
+  return _prefVacDisplay==='remain'?'remain':'used';
+}
+function setVacDisplayMode(mode){
+  const next=(mode==='remain')?'remain':'used';
+  const uidKey=S.myId||'local';
+  _ensurePrefCache();
+  _prefVacDisplay=next;
+  ls.s('vac_display_'+uidKey,next);
+  renderSettings();
+  updateVacChipUI();
+  showToast(next==='remain'?'연차를 잔여갯수로 표시합니다':'연차를 사용갯수로 표시합니다');
+}
+function updateVacChipUI(){
+  const mode=getVacDisplayMode();
+  const used=countUsedVac();
+  const total=S.vacTotal||0;
+  const hasTotal=total>0;
+  const remain=Math.round((total-used)*10)/10;
+  const isRemain=(mode==='remain');
+  const lblTxt=isRemain?'잔여':'사용';
+  const valTxt=isRemain?(hasTotal?remain:'-'):used;
+  const valColor=isRemain?(!hasTotal?'var(--tx3)':(remain<0?'var(--red)':'var(--vac)')):'var(--vac)';
+  ['s','dg'].forEach(p=>{
+    const lblEl=document.getElementById(p+'-vc-lbl');
+    const vcEl=document.getElementById(p+'-vc');
+    const vtEl=document.getElementById(p+'-vt');
+    if(lblEl)lblEl.textContent=lblTxt;
+    if(vcEl){vcEl.textContent=valTxt;vcEl.style.color=valColor;}
+    if(vtEl){vtEl.textContent=hasTotal?total:'-';vtEl.style.color=hasTotal?'var(--vac)':'var(--tx3)';}
+  });
+}
 function renderSettings(){
   const av=document.getElementById('av');av.textContent=S.myName?S.myName[0]:'?';av.style.background=safeColor(S.myColor,'#f59e0b');
   document.getElementById('av-name').textContent=S.myName||'';
@@ -9666,6 +9703,9 @@ function renderSettings(){
   const showEv=isShowTeamEvents();
   document.getElementById('btn-ev-show')?.classList.toggle('pri',showEv);
   document.getElementById('btn-ev-hide')?.classList.toggle('pri',!showEv);
+  const vacMode=getVacDisplayMode();
+  document.getElementById('btn-vac-used')?.classList.toggle('pri',vacMode==='used');
+  document.getElementById('btn-vac-remain')?.classList.toggle('pri',vacMode==='remain');
   const wBg=getWidgetBgColor();
   const defWbg=dark?'#151923':'#ffffff';
   const wInp=document.getElementById('inp-widget-bg');
@@ -9694,7 +9734,26 @@ function saveVac(){
   },300);
 }
 function updateVacSum(){
-  const el=document.getElementById('vac-sum');if(el)el.textContent=`${countUsedVac()}/${S.vacTotal||0}`;
+  const mode=getVacDisplayMode();
+  const used=countUsedVac();
+  const total=S.vacTotal||0;
+  const lbl=document.getElementById('vac-sum-lbl');
+  const el=document.getElementById('vac-sum');
+  if(mode==='remain'){
+    const remain=Math.round((total-used)*10)/10;
+    if(lbl)lbl.textContent='잔여/총';
+    if(el){
+      el.textContent=`${total>0?remain:'-'}/${total}`;
+      el.style.color=(total>0&&remain<0)?'var(--red)':'var(--vac)';
+    }
+  }else{
+    if(lbl)lbl.textContent='사용/총';
+    if(el){
+      el.textContent=`${used}/${total}`;
+      el.style.color='var(--vac)';
+    }
+  }
+  updateVacChipUI();
 }
 
 async function loadAcctList(){
