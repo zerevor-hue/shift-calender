@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f4f4f6">
 <title>교대근무 달력</title>
-<script type="text/javascript" nonce="XOJ0BVE+zr3qdJZKBBAaLFbFzesxhK/xP1QmLnOdycs=" src="//lc.getunicorn.org?type=base-script&amp;request-id=979"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap"></noscript>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-database-compat.min.js"></script>
 <script>
@@ -3300,17 +3300,29 @@ function initLocalHolidays(){
     Object.keys(cached).forEach(k=>{if(k.length>=4)cachedYears.add(parseInt(k.slice(0,4),10));});
   }
   const delMap=_getDeletedHolidaysMap();
+  const deferredYears=[];
   targetYears.forEach(y=>{
     if(cachedYears.has(y)){
       _generatedHolidayYears.add(y);
       applyFixedCompanyHolidays(holidays,y);
-    }else{
+    }else if(y===curYr){
       ensureYearHolidays(y);
       cacheDirty=true;
+    }else{
+      deferredYears.push(y);
     }
   });
   Object.keys(delMap).forEach(k=>{if(k in holidays){delete holidays[k];cacheDirty=true;}});
   if(cacheDirty||!cached)ls.s('holidays_cache',holidays);
+  if(deferredYears.length){
+    setTimeout(()=>{
+      let added=false;
+      deferredYears.forEach(y=>{
+        if(!_generatedHolidayYears.has(y)){ensureYearHolidays(y);added=true;}
+      });
+      if(added)ls.s('holidays_cache',holidays);
+    },1200);
+  }
 }
 
 async function loadHolidays(forceDb){
@@ -3578,9 +3590,20 @@ function toMidMs(v){
   return 0;
 }
 function getDivPat(topId,divId){return S.patCache[`${topId}_${divId}`]||null;}
+function _resolveDivName(divId){
+  const dId=divId||S.divId;
+  if(!dId)return S.divName||'';
+  if(dId===S.divId&&S.divName)return S.divName;
+  return window._tcalDivsSnap?.[dId]?.name||window._divsRawCache?.[dId]?.name||'';
+}
 function getBaseShift(date,topId,divId){
-  const tp=getDivPat(topId||S.topId,divId||S.divId);
+  const tId=topId||S.topId,dId=divId||S.divId;
+  const tp=getDivPat(tId,dId);
   if(!tp||!Array.isArray(tp.pattern)||!tp.pattern.length||!tp.patternStart)return null;
+  if(date instanceof Date&&!isNaN(date)&&isDayWorkDiv(_resolveDivName(dId))){
+    ensureYearHolidays(date.getFullYear());
+    if(holidays[dkey(date)])return 'of';
+  }
   if(!tp._startMs)tp._startMs=toMidMs(tp.patternStart);
   const len=tp.pattern.length;
   const diff=Math.round((toMidMs(date)-tp._startMs)/86400000);
@@ -4750,10 +4773,10 @@ function startEventListen(forceRestart){
     const prevSig=JSON.stringify(S.events||{});
     const nextSig=JSON.stringify(nextEv);
     S.events=nextEv;
-    ls.s('events_cache_'+S.topId,S.events);
-    renderEventList(S.events);
-    if(document.getElementById('day-sov')?.classList.contains('op'))renderDaySheetEvents();
     if(prevSig!==nextSig){
+      ls.s('events_cache_'+S.topId,S.events);
+      renderEventList(S.events);
+      if(document.getElementById('day-sov')?.classList.contains('op'))renderDaySheetEvents();
       if(window._parsedPats)renderCal();
       else refreshCal();
     }
@@ -5286,6 +5309,7 @@ function renderTodayWorkers(divs){
   _updateTcalDayHeader();
   const topId=S.topId;
   const day=[],night=[],otherList=[],seenLeaveMap=new Map();
+  const normNm=s=>String(s||'').replace(/\s+/g,'');
   Object.entries(divs||{}).forEach(([divId,div])=>{
     if(!div) return;
     if(div.pattern)S.patCache[`${topId}_${divId}`]=div.pattern;
@@ -5296,29 +5320,33 @@ function renderTodayWorkers(divs){
       else if(sh==='nr'||sh==='ns')night.push(w);
       else if(sh==='vc'){
         const cleanNm=String(m.name||'').trim();
-        if(cleanNm&&!seenLeaveMap.has(cleanNm)){
+        const nmKey=normNm(cleanNm);
+        if(nmKey&&!seenLeaveMap.has(nmKey)){
           const item={n:cleanNm,t:isDayWorkFri(targetDate,div.name)?'반차':'연차'};
-          seenLeaveMap.set(cleanNm,item);
+          seenLeaveMap.set(nmKey,item);
           otherList.push(item);
         }
       }
     });
   });
   _getDeptLeaveItemsForDate(targetKey).forEach(it=>{
-    const cleanNm=it.n;
-    if(!cleanNm)return;
-    if(!seenLeaveMap.has(cleanNm)){
+    const cleanNm=String(it.n||'').trim();
+    const nmKey=normNm(cleanNm);
+    if(!nmKey)return;
+    if(!seenLeaveMap.has(nmKey)){
       const item={n:cleanNm,t:it.t||''};
-      seenLeaveMap.set(cleanNm,item);
+      seenLeaveMap.set(nmKey,item);
       otherList.push(item);
     }else if(it.t){
-      seenLeaveMap.get(cleanNm).t=it.t;
+      seenLeaveMap.get(nmKey).t=it.t;
     }
   });
+  const dayFiltered=day.filter(w=>!seenLeaveMap.has(normNm(w.name)));
+  const nightFiltered=night.filter(w=>!seenLeaveMap.has(normNm(w.name)));
   otherList.sort((a,b)=>a.n.localeCompare(b.n,'ko'));
   const box=document.getElementById('today-workers');box.innerHTML='';
   const hasAnyMember=Object.values(divs||{}).some(d=>d&&d.members&&Object.keys(d.members).length>0);
-  if(!hasAnyMember&&!day.length&&!night.length&&!otherList.length&&!_isDeptLeaveDateLoaded(targetKey)){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
+  if(!hasAnyMember&&!dayFiltered.length&&!nightFiltered.length&&!otherList.length&&!_isDeptLeaveDateLoaded(targetKey)){box.innerHTML='<div style="text-align:center;padding:14px;color:var(--tx3);font-size:.78rem">등록된 팀원이 없어요</div>';return;}
   const grid=document.createElement('div');
   grid.className='workers-grid';
   function makeCol(list,icon,label,clr,bg,subClr){
@@ -5342,8 +5370,8 @@ function renderTodayWorkers(divs){
     } else {const em=document.createElement('div');em.style.cssText='font-size:.72rem;color:var(--tx3);padding:5px 0';em.textContent='없음';col.appendChild(em);}
     return col;
   }
-  grid.appendChild(makeCol(day,'','주간','var(--a)','var(--a-bg)','var(--as)'));
-  grid.appendChild(makeCol(night,'','야간','var(--n)','var(--n-bg)','var(--ns)'));
+  grid.appendChild(makeCol(dayFiltered,'','주간','var(--a)','var(--a-bg)','var(--as)'));
+  grid.appendChild(makeCol(nightFiltered,'','야간','var(--n)','var(--n-bg)','var(--ns)'));
   box.appendChild(grid);
   if(otherList.length||_isDeptLeaveDateLoaded(targetKey)){
     const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid var(--bd)';
@@ -5682,7 +5710,7 @@ function computeSalaryAmounts(cfg,moData){
   const bonusPay=hasIncome?Math.ceil(basePay*0.1):0;
   const holidayBonusPay=(hasIncome&&isHolidayBonus)?Math.ceil(basePay*0.4):0;
 
-  // 2) 고정 연장수당 / 고정 휴일수당 / 고정 야간수당 (원 단위 반올림 -> 김영남·오병준 명세서 100% 일치)
+  // 2) 고정 연장수당 / 고정 휴일수당 / 고정 야간수당 (원 단위 반올림)
   const baseOtPay=hourly>0?Math.round(hourly*baseOtRawH*1.5):0;
   const baseHdPay=hourly>0?Math.round(hourly*baseHdRawH*1.5):0;
   const baseNtPay=hourly>0?Math.round(hourly*baseNtRawH*0.5):0;
@@ -5732,7 +5760,7 @@ function computeSalaryAmounts(cfg,moData){
   const taxSrc=_hasMoTax?'month':(_hasCfgTax?'fixed':'auto');
   const incomeTax=hasIncome?(_hasMoTax?_num(moData.customTax,0):(_hasCfgTax?_num(cfg.dedTax,0):autoTax)):0;
   const localTax=Math.floor((incomeTax*0.1)/10)*10;
-  // 상품권(공제): 명세서(49698.jpg)와 동일하게 상품권 지급 시 동일 금액이 공제내역 상품권으로 차감됨
+  // 상품권(공제): 상품권 지급 시 동일 금액이 공제내역 상품권으로 차감됨
   const giftDed=giftPay;
 
   const totalDeduct=pension+health+care+empIns+unionDues+mealDed+incomeTax+localTax+giftDed;
@@ -10859,11 +10887,10 @@ async function boot(){
   startEventListen();
   await refreshCal(true);
   maybeShowAppUpdateNotice(350);
-  // 초기 달력 렌더링 직후 비핵심 백그라운드 동기화(대근모집·공휴일·급식)를 순차 실행해 부팅 체감 속도 극대화
+  // 초기 달력 렌더링 직후 비핵심 백그라운드 동기화(대근모집·공휴일)를 순차 실행 (급식은 급식 탭 진입 시 로드)
   setTimeout(()=>{
     startDgRecruitListen();
     loadHolidays(false);
-    prefetchCurrentMonthMeals();
   },250);
 }
 
