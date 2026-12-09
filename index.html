@@ -224,8 +224,6 @@ body{font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystem
 #splash.h,#login-screen.h{display:none}
 #login-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;gap:18px;overflow-y:auto}
 .lcard{background:var(--bg2);border:1px solid var(--bd);box-shadow:var(--pill-sh);border-radius:var(--r);padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:11px}
-.qbtn{width:100%;max-width:340px;background:var(--bg2);border:1px solid var(--bd);border-radius:var(--rs);padding:11px 16px;display:flex;align-items:center;gap:10px;font-family:inherit;font-size:.85rem;font-weight:700;color:var(--tx2);cursor:pointer;text-align:left}
-.qbtn:active{background:var(--bg3)}
 
 /* 하단 플로팅 캡슐형 네비게이션 */
 .bnav{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:456px;background:var(--pill-bg);border:1px solid var(--bd);box-shadow:0 8px 28px rgba(0,0,0,.12);border-radius:999px;display:grid;grid-template-columns:repeat(6,1fr);z-index:100;padding:4px 6px}
@@ -1342,7 +1340,6 @@ body:not(.light) #sal-sov .sal-mini-link-btn {
     <button class="btn pri fw" id="lbtn" onclick="doLogin()" style="margin-top:5px">로그인 / 가입</button>
     <div style="font-size:.67rem;color:var(--tx3);text-align:center;line-height:1.6">첫 로그인 시 자동으로 가입됩니다</div>
   </div>
-  <div id="saved-accts" style="width:100%;max-width:340px;margin-top:4px"></div>
   <a id="login-apk-btn" href="https://zerevor-hue.github.io/shift-calender/download.html?auto=1"
      style="width:100%;max-width:340px;margin-top:2px;padding:11px 16px;border-radius:var(--rs);background:var(--bg2);border:1px solid var(--bd2);color:var(--a);font-size:.8rem;font-weight:800;text-decoration:none;text-align:center;box-shadow:var(--pill-sh);display:block">
     안드로이드 앱 다운로드 · 설치 안내
@@ -8588,17 +8585,6 @@ async function saveUploadedMealBoard(){
   await Promise.all(jobs);
 }
 
-let _mealsPrefetched=false;
-function prefetchCurrentMonthMeals(){
-  if(_mealsPrefetched||!FB)return;
-  _mealsPrefetched=true;
-  const t=new Date();
-  const monKey=_getMondayOfDate(t);
-  fetchMealBoardFromServer(monKey);
-  if(t.getDay()===0)fetchMealBoardFromServer(_addDaysToKey(monKey,7));
-  cleanupExpiredMealImages();
-}
-
 function renderMealTab(){
   if(!_curMealMondayKey){
     const now=new Date();
@@ -8794,7 +8780,7 @@ window.closeLightbox=closeLightbox;
   let dir='out', dirManual=false, subTab='route', showLogs=false, logAmPm='am', latest=null;
   let sharing=false, watchId=null, wakeLock=null, startedAt=0, lastSent=0, armStart=false, armEnd=false, arrHitStart=0, arrHitEnd=0, maxT=null, viewIv=null;
   let loggedStops={}, avgCache={}, lastTimelineHtml='';
-  let logsData=(function(){try{return JSON.parse(localStorage.getItem(LOG_CACHE_KEY)||'{}')||{};}catch(e){return {};}})();
+  let logsData={}, logsLoaded=false; function ensureBusLogsLoaded(){if(logsLoaded)return;logsLoaded=true;try{logsData=JSON.parse(localStorage.getItem(LOG_CACHE_KEY)||'{}')||{};}catch(e){logsData={};}}
   let map=null, viewBounds=null, detailBounds=null, busMk=null, myMk=null, gLine=null, stopMks={}, centered=false, busRef=null, logsRef=null;
 
   function isBusPageOn(){const p=$b('page-bus');return !!(p&&p.classList.contains('on'));}
@@ -8857,7 +8843,7 @@ window.closeLightbox=closeLightbox;
     if(!logsRef)return;
     logsRef.orderByKey().limitToLast(30).once('value',snap=>{
       const remote=snap.val();
-      logsData=(remote&&typeof remote==='object')?remote:{};
+      logsLoaded=true;logsData=(remote&&typeof remote==='object')?remote:{};
       saveLogsCache();
       if(isBusPageOn()&&subTab==='route'){
         if(showLogs)renderLogPanel();
@@ -9503,6 +9489,7 @@ window.closeLightbox=closeLightbox;
   });
 
   window.openBusTab=function(){
+    ensureBusLogsLoaded();
     window.scrollTo(0,0);
     bindUI();
     initFb(0);
@@ -9552,8 +9539,6 @@ window.handleBackPress=function(){
   }
   return false;
 };
-window.onBackPressed=window.handleBackPress;
-window.onAndroidBack=window.handleBackPress;
 
 let acctListOpen=false,hdMgrOpen=false;
 function toggleAcctList(){
@@ -10701,14 +10686,6 @@ async function submitVacApplyFromToast(){
     });
   }
 })();
-function renderSavedAccts(){
-  const box=document.getElementById('saved-accts');if(!box)return;box.innerHTML='';
-  const sess=ls.g('sess');if(!sess?.name)return;
-  const lbl=document.createElement('div');lbl.style.cssText='font-size:.66rem;color:var(--tx3);text-align:center;margin-bottom:5px';lbl.textContent='최근 계정';box.appendChild(lbl);
-  const btn=document.createElement('button');btn.className='qbtn';btn.textContent=`${sess.name} 계정으로 로그인`;
-  btn.onclick=()=>{document.getElementById('ln').value=sess.name;document.getElementById('lp').focus();};box.appendChild(btn);
-}
-
 function cleanupStaleLocalStorage(){
   try{
     if(!localStorage.getItem('sc_sal_cleaned_v5')){
@@ -10857,13 +10834,8 @@ function instantBootFromCache(){
   }
   renderCal();
   document.getElementById('login-screen').classList.add('h');
-  if(window.Android){
-    document.getElementById('splash').classList.add('h');
-    maybeShowAppUpdateNotice(380);
-  }else{
-    setTimeout(()=>document.getElementById('splash').classList.add('h'),950);
-    maybeShowAppUpdateNotice(1150);
-  }
+  document.getElementById('splash').classList.add('h');
+  maybeShowAppUpdateNotice(380);
   return true;
 }
 
@@ -10895,7 +10867,7 @@ async function boot(){
 }
 
 async function onFbReady(){
-  FB=window._fb;renderSavedAccts();
+  FB=window._fb;
   const sess=ls.g('sess');
   if(sess?.name&&sess?.id){
     S.myId=sess.id;S.myName=sess.name;S.myColor=sess.color||COLORS[0];S.isAdmin=(sess.name===ADMIN_NAME);
